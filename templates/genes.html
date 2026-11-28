@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Genes{% endblock %}
-{% block description %}Browse all {{ "{:,}".format(total) }} genes with clinically significant variants in Sugi Variant.{% endblock %}
+{% block description %}Browse all {{ "{:,}".format(total) }} genes with clinically significant variants in Sugi Atlas.{% endblock %}
 {% block content %}
 <div class="container">
   <header class="set-head">
-    <p class="breadcrumb"><a href="{{ base }}/">Sugi Variant</a><span>/</span>Genes</p>
+    <p class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a><span>/</span>Genes</p>
     <h1 class="set-title">Genes <span class="set-title-n">— {{ "{:,}".format(total) }} genes</span></h1>
     <p class="set-sub">Every gene with at least one ClinVar germline variant we build — pathogenic through benign. Pick a gene for its variants and evidence.</p>
     <p class="dz-summary" style="margin:.5rem 0 0">

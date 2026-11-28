@@ -5,14 +5,14 @@
   <div class="page-about-grid">
     <div>
       <h2>About this page</h2>
-      <p>Built deterministically by <strong>Sugi Variant</strong> from primary biomedical
+      <p>Built deterministically by <strong>Sugi Atlas</strong> from primary biomedical
         databases via <a href="https://sugi.bio">BioBTree</a>. Every fact traces to a
         source, carried with its dataset build date. Provided for research and reference,
         not medical advice or a diagnosis. Data may be incomplete, especially for rare
         variants. Classification is ClinVar's, as filed; we do not reclassify.</p>
       <dl class="page-about-meta">
         {% if released_at %}<dt>Generated</dt><dd>{{ released_at }}</dd>{% endif %}
-        <dt>Sugi Variant</dt><dd>{{ release or 'dev' }}</dd>
+        <dt>Sugi Atlas</dt><dd>{{ release or 'dev' }}</dd>
         {% if biobtree_version %}<dt>BioBTree</dt><dd>{{ biobtree_version }}</dd>{% endif %}
         {# The dataset's internal build id (db_v56) means nothing to a reader; the
            date is the fact they want. #}

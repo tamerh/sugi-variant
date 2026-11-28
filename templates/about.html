@@ -3,12 +3,12 @@
 {% block content %}
 <div class="prose-page container">
   <header class="prose-header">
-    <nav class="breadcrumb"><a href="{{ base }}/">Sugi Variant</a> <span>›</span> about</nav>
-    <h1 class="prose-title">About Sugi Variant</h1>
+    <nav class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a> <span>›</span> about</nav>
+    <h1 class="prose-title">About Sugi Atlas</h1>
     <p class="prose-tagline">A deterministic, cross-sourced reference for every germline human variant in ClinVar — open and free.</p>
   </header>
   <div class="prose-body">
-    <p>Sugi Variant assembles one reference view per germline human variant by deterministically mining the
+    <p>Sugi Atlas assembles one reference view per germline human variant by deterministically mining the
       <a href="https://biobtree.org">BioBTree</a> knowledge graph. Anchored on
       <a href="https://www.ncbi.nlm.nih.gov/clinvar/">ClinVar</a>, each view brings together the clinical
       classification and condition, population frequency and gene constraint
@@ -22,23 +22,23 @@
       assembled the same way on every build by a fixed pipeline, so the reference is reproducible and every
       number is traceable to its source and version.</p>
 
-    <p><strong>It describes evidence; it does not compute a verdict.</strong> Sugi Variant reports what the
+    <p><strong>It describes evidence; it does not compute a verdict.</strong> Sugi Atlas reports what the
       authoritative sources say and never re-tallies a classification of its own. Because computational
       predictors are correlated, one calibrated predictor carries the evidence weight (AlphaMissense for
       missense, conservation otherwise) and the rest are shown as <em>agreement signals</em> that concur or
       dissent, never as additive votes — following ClinGen's Sequence&nbsp;Variant&nbsp;Interpretation guidance.</p>
 
-    <p><strong>The disagreement view.</strong> Laying the evidence out transparently lets Sugi Variant surface
+    <p><strong>The disagreement view.</strong> Laying the evidence out transparently lets Sugi Atlas surface
       what a single score hides: the variants where the independent signals
       <a href="{{ base }}/gene/BRCA1#disagreements">disagree</a> — a predictor at odds with the clinical call,
       predictors split among themselves, or predictors unanimous where ClinVar's submitters conflict. These are
       a quality-control signal for review, not a reclassification.</p>
 
-    <p>Sugi Variant is the per-variant companion to the deterministic
+    <p>Sugi Atlas is the per-variant companion to the deterministic
       <a href="https://sugi.bio/atlas/">Sugi Atlas</a>. Its pipeline and evaluation are described in the
       <a href="{{ base }}/method">Method</a>.</p>
 
-    <p class="prose-note"><strong>Reference and research use only.</strong> Sugi Variant is not a diagnostic
+    <p class="prose-note"><strong>Reference and research use only.</strong> Sugi Atlas is not a diagnostic
       device and is not medical advice. Interpretation of a variant for an individual must be done by a
       qualified clinician or genetic counsellor.</p>
 

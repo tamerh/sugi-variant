@@ -729,3 +729,50 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
   .ac-sub { display: none; }
   .ac-item { gap: .45rem; }
 }
+
+/* ── Header menu variants (Phase 3c) ────────────────────────────────────────────
+   flat / browse / context. The drawer (<=720px) always shows the links flat: a
+   nested <details> inside the drawer is a second tap for no gain, and the flat copy
+   is separate markup rather than a ::details-content override, so it behaves the
+   same in every browser. */
+.nav-dd { position: relative; display: inline-block; }
+.nav-dd > summary { list-style: none; }
+.nav-dd > summary::-webkit-details-marker { display: none; }
+.nav-dd-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .4rem .85rem;
+  border-radius: var(--radius-sm);
+  font-size: .93rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.nav-dd-toggle:hover, .nav-dd[open] > .nav-dd-toggle { color: var(--fg); background: var(--bg-soft); }
+.nav-dd-caret { font-size: .7em; opacity: .8; }
+.nav-dd-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 190px;
+  padding: .3rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .12);
+}
+.nav-dd-panel a { display: block; padding: .45rem .7rem; border-radius: 8px; color: var(--fg); font-size: .92rem; }
+.nav-dd-panel a:hover { background: var(--bg-soft); text-decoration: none; }
+.nav-dd-panel a.active { color: var(--accent); background: var(--accent-soft); }
+.nav-flat-mob { display: none; }
+@media (max-width: 720px) {
+  .nav-dd-desk { display: none; }
+  .nav-flat-mob { display: contents; }
+}
+
+/* The menu preview page: three headers on one page, not sticky. */
+.menu-preview-frame { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 1.75rem; overflow: visible; }
+.menu-preview-frame .site-header { position: static; backdrop-filter: none; }
+.menu-preview-note { color: var(--muted); font-size: .9rem; margin: -.3rem 0 .6rem; }

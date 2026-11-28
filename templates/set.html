@@ -7,7 +7,7 @@
   {% if not rows and not missing %}
   {# ── empty state: paste box ── #}
   <header class="set-head">
-    <p class="breadcrumb"><a href="{{ base }}/">Sugi Variant</a><span>/</span>set</p>
+    <p class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a><span>/</span>set</p>
     <h1 class="set-title">Review a set of variants</h1>
     <p class="set-sub">Paste variants — one per line — as <b>GENE change</b>, <b>rsID</b>, or <b>GRCh38 coordinate</b>.
       You'll get a shareable page comparing them, and a <b>review worklist</b> of the ones whose evidence disagrees.
@@ -24,7 +24,7 @@
 
   {# ── populated set ── #}
   <header class="set-head">
-    <p class="breadcrumb"><a href="{{ base }}/">Sugi Variant</a><span>/</span>set</p>
+    <p class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a><span>/</span>set</p>
     <h1 class="set-title">Variant set{% if stats %} <span class="set-title-n">— {{ stats.n }} variant{{ 's' if stats.n != 1 }}</span>{% endif %}</h1>
     {% if stats %}<p class="set-sub">
       Across <b>{{ stats.genes }}</b> gene{{ 's' if stats.genes != 1 }} and <b>{{ stats.conditions }}</b> condition{{ 's' if stats.conditions != 1 }}.
@@ -103,7 +103,7 @@
 
     {% if gene_groups %}
     <h2 class="section-title" style="margin-top:2rem">Same-gene co-occurrence</h2>
-    <p class="section-sub" style="margin:-.4rem 0 .6rem">Multiple variants in one gene. A neutral observation — <b>phase (in cis/trans) is not determinable from this data</b>; for a recessive gene this may warrant phasing/segregation review. Sugi Variant does not assert compound heterozygosity.</p>
+    <p class="section-sub" style="margin:-.4rem 0 .6rem">Multiple variants in one gene. A neutral observation — <b>phase (in cis/trans) is not determinable from this data</b>; for a recessive gene this may warrant phasing/segregation review. Sugi Atlas does not assert compound heterozygosity.</p>
     <ul class="dz-genes">
       {% for gene, items in gene_groups %}
       <li><a class="dz-gene" href="{{ base }}/gene/{{ gene }}"><span class="dz-gene-name">{{ gene }}</span>

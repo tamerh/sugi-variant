@@ -1,13 +1,13 @@
 <!doctype html>
 {#
-  Sugi Variant — base shell (Jinja2). Reuses the Sugi Atlas/Predict theme (atlas.css)
+  Sugi Atlas — base shell (Jinja2). Reuses the Sugi Atlas/Predict theme (atlas.css)
   + variant-specific styles (app.css). Server-rendered, crawlable.
 #}
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Sugi Variant{% endblock %}{% block title_suffix %}{% if self.title() != "Sugi Variant" %} · Sugi Variant{% endif %}{% endblock %}</title>
+  <title>{% block title %}Sugi Atlas{% endblock %}{% block title_suffix %}{% if self.title() != "Sugi Atlas" %} · Sugi Atlas{% endif %}{% endblock %}</title>
   <meta name="description" content="{% block description %}Cross-sourced reference pages for every clinically significant human variant — ClinVar, gnomAD, AlphaMissense, conservation, ClinGen and more.{% endblock %}">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="{{ base }}/static/favicon.svg">
@@ -26,38 +26,7 @@
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="{{ base }}/" class="site-title">
-        <span class="site-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
-               stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-            <path d="M9.3 4v16M14.7 4v16"/>
-            <path d="M4 8.6h16M4 15.4h16"/>
-          </svg>
-        </span> Sugi Variant
-      </a>
-      <div class="header-actions">
-        <details class="nav-menu">
-          <summary class="nav-toggle" aria-label="Open menu"><span class="nav-toggle-bars" aria-hidden="true"></span></summary>
-          <nav class="site-nav">
-            <button type="button" class="nav-close" aria-label="Close menu">&times;</button>
-            <span class="site-nav-group">
-              <a class="nav-targets{% if nav|default('') == 'genes' %} active{% endif %}" href="{{ base }}/genes">Genes</a>
-              <a class="nav-compounds{% if nav|default('') == 'set' %} active{% endif %}" href="{{ base }}/set">Sets</a>
-            </span>
-            <span class="site-nav-divider"></span>
-            <a class="site-nav-secondary{% if nav|default('') == 'method' %} active{% endif %}" href="{{ base }}/method">Method</a>
-            <a class="site-nav-secondary{% if nav|default('') == 'about' %} active{% endif %}" href="{{ base }}/about">About</a>
-            <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle theme">
-              <svg class="theme-icon icon-sun" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
-              <svg class="theme-icon icon-moon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
-            </button>
-          </nav>
-        </details>
-      </div>
-    </div>
-  </header>
+  {% include "_header.html" %}
 
   <main id="main-content" tabindex="-1">
     {% block content %}{% endblock %}
@@ -71,8 +40,7 @@
         <a href="{{ base }}/sv">Structural variants</a> ·
         <a href="{{ base }}/about">About</a> ·
         <a href="{{ base }}/method">Method</a> ·
-        <a href="https://sugi.bio">sugi.bio</a> ·
-        <a href="https://sugi.bio/atlas">Sugi Atlas</a>
+        <a href="https://sugi.bio">sugi.bio</a>
       </p>
     </div>
   </footer>

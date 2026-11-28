@@ -7,25 +7,21 @@
   corpora visible without pretending they are the same kind of page. URLs are unchanged:
   variant pages stay under /variant and Atlas pages under /atlas.
 #}
-{% block title %}Sugi Variant{% endblock %}
+{% block title %}Sugi Atlas{% endblock %}
 {% block content %}
 <section class="hero-search">
   <div class="hero-search-dots"></div>
   <div class="container hero-search-content">
     <p class="hero-search-eyebrow">human variants · genes · diseases · drugs</p>
-    <h1 class="hero-search-title">Sugi Variant</h1>
-    <p class="hero-search-sub">One deterministic, cited page for every clinically significant human variant —
-      <b>{{ "{:,}".format(n_variants) }}</b> ClinVar germline variants across <b>{{ "{:,}".format(n_genes) }}</b> genes{% if n_pathogenic and n_vus %}, from
-      {{ "{:,}".format(n_pathogenic) }} pathogenic or likely pathogenic through
-      {{ "{:,}".format(n_vus) }} of uncertain significance{% endif %} — and, beside them,{% if n_entities %}
-      <b>{{ "{:,}".format(n_entities) }}</b> gene, disease and drug pages: function, structure, pathways, disease and drug links.{% endif %}
-      Search a variant, gene, rsID, disease or drug.</p>
+    <h1 class="hero-search-title">Sugi Atlas</h1>
+    <p class="hero-search-sub">Deterministic, cited reference pages for human variants,
+      genes, diseases and drugs. Search a variant, gene, rsID, disease or drug.</p>
 
     <form class="hero-search-box" action="{{ base }}/" method="get" role="search">
       <span class="search-icon-large" aria-hidden="true"><svg viewBox="0 0 20 20" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.6"/><path d="M12.9 12.9l4.2 4.2"/></svg></span>
       <textarea id="q2" name="q" rows="1" class="hero-search-input"
                 placeholder="e.g. PTEN R130Q, BRCA1, imatinib"
-                autocomplete="off" aria-label="Search Sugi Variant and Sugi Atlas" enterkeyhint="search"></textarea>
+                autocomplete="off" aria-label="Search Sugi Atlas and Sugi Atlas" enterkeyhint="search"></textarea>
     </form>
     <p class="ac-hint"><kbd>Enter</kbd> to open · pick a variant to <b>add</b> another and build a set · suggestions say which kind of page they open</p>
 

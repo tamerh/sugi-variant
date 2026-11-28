@@ -148,5 +148,5 @@ def test_the_page_block_and_md_line_name_the_versions(monkeypatch):
     block = (root / "templates/_sources_line.html").read_text()
     assert "Release <strong>" not in footer          # nothing in the main footer
     assert "About this page" in block and "Sources" in block
-    for field in ("Generated", "Sugi Variant", "BioBTree", "ClinVar"):
+    for field in ("Generated", "Sugi Atlas", "BioBTree", "ClinVar"):
         assert field in block

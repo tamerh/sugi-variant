@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{# Three menu variants side by side, for a look. Dev-only route (MENU_PREVIEW=1). #}
+{% block title %}Menu variants{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="set-title">Menu variants</h1>
+  <p class="set-sub">Three ways to fit the umbrella into one bar. Each is the real header,
+    rendered with that variant; links work. The drawer (≤720px) shows every variant flat.</p>
+
+  <h2 class="section-title">A — flat</h2>
+  <p class="menu-preview-note">All seven links, short words, no dropdown. Nothing hidden;
+    the bar is widest.</p>
+  <div class="menu-preview-frame">
+    {% set menu_variant = 'flat' %}{% include "_header.html" %}
+  </div>
+
+  <h2 class="section-title">B — browse</h2>
+  <p class="menu-preview-note">"Browse" holds the four browsable kinds; Sets, Method and
+    About stay visible. One click to any kind, the bar stays short.</p>
+  <div class="menu-preview-frame">
+    {% set menu_variant = 'browse' %}{% include "_header.html" %}
+  </div>
+
+  <h2 class="section-title">C — context</h2>
+  <p class="menu-preview-note">The section you are in, then "Browse" for the rest. The
+    shortest bar, and it tells you where you are; the cost is one click for the others.</p>
+  <div class="menu-preview-frame">
+    {% set menu_variant = 'context' %}{% include "_header.html" %}
+  </div>
+</div>
+{% endblock %}

@@ -77,6 +77,36 @@ def _asset_v() -> str:
 
 env.globals["css_v"] = _asset_v
 
+# ── navigation ─────────────────────────────────────────────────────────────────
+# One list, so a label or a destination changes in one place. `key` is what a page
+# reports as `nav`; _current_nav_key() maps a page's nav to the item it belongs to.
+NAV_ITEMS = [
+    {"key": "genes", "label": "Variants", "href": "/genes", "group": "corpus"},
+    {"key": "atlas_gene", "label": "Genes", "href": "/atlas/gene/", "group": "atlas"},
+    {"key": "atlas_disease", "label": "Diseases", "href": "/atlas/disease/", "group": "atlas"},
+    {"key": "atlas_drug", "label": "Drugs", "href": "/atlas/drug/", "group": "atlas"},
+    {"key": "set", "label": "Sets", "href": "/set", "group": "tool"},
+    {"key": "method", "label": "Method", "href": "/method", "group": "info"},
+    {"key": "about", "label": "About", "href": "/about", "group": "info"},
+]
+
+
+def _current_nav_key(nav_value):
+    """Which nav item a page is 'in'. An individual variant page belongs to the
+    variant browser; a gene/disease/drug entity page to its own kind."""
+    if nav_value in ("variant", "genes", "home"):
+        return "genes"
+    if nav_value == "atlas":
+        return "atlas_gene"
+    return nav_value or ""
+
+
+env.globals["nav_items"] = NAV_ITEMS
+env.globals["current_nav_key"] = _current_nav_key
+MENU_VARIANT = (os.environ.get("MENU_VARIANT") or "browse").strip().lower()
+MENU_PREVIEW = (os.environ.get("MENU_PREVIEW") or "").strip().lower() in ("1", "true", "yes")
+env.globals["menu_variant"] = MENU_VARIANT
+
 # ── classification → colour class + display + star rendering (template helpers) ─
 _CLS_CLASS = {
     "pathogenic": "path", "likely pathogenic": "lpath",
@@ -147,7 +177,7 @@ env.filters["mdbold"] = lambda s: _ms.Markup(
     _MD_BOLD.sub(r"<strong>\1</strong>", str(_ms.escape(s)))) if s else ""
 env.filters["mdstrip"] = lambda s: _MD_BOLD.sub(r"\1", s or "")
 
-app = FastAPI(title="Sugi Variant")
+app = FastAPI(title="Sugi Atlas")
 # Serve at ROOT: when deployed behind a reverse proxy under a subpath, the proxy
 # strips the prefix, so routes + static are unprefixed. BASE_PATH is used ONLY in
 # templates ({{ base }}) to generate the public prefixed links.
@@ -546,7 +576,7 @@ def _load_release():
             for p in problems:
                 print(f"warning: atlas corpus: {p}", file=sys.stderr, flush=True)
         else:
-            print(f"Sugi Variant: atlas {atlas.get('entities'):,} entities "
+            print(f"Sugi Atlas: atlas {atlas.get('entities'):,} entities "
                   f"({', '.join(f'{k} {v:,}' for k, v in sorted((atlas.get('by_type') or {}).items()))})",
                   flush=True)
     sv = ((data.get("corpora") or {}).get("structural_variant") or {})
@@ -575,7 +605,7 @@ def _load_release():
                       file=sys.stderr, flush=True)
         except Exception:
             pass
-    print(f"Sugi Variant: release {_RELEASE_VERSION} ({_RELEASE_DATE}); "
+    print(f"Sugi Atlas: release {_RELEASE_VERSION} ({_RELEASE_DATE}); "
           f"{len(state):,} genes; biobtree {data.get('biobtree_version') or '?'}",
           flush=True)
 
@@ -1161,6 +1191,14 @@ def suggest(q: str = ""):
     return JSONResponse(items[:10], headers={"Cache-Control": "public, max-age=60"})
 
 
+@app.get("/menu-preview", response_class=HTMLResponse)
+def menu_preview():
+    """Dev-only: the three menu variants on one page, for a look."""
+    if not MENU_PREVIEW:
+        raise StarletteHTTPException(404, "Not found.")
+    return _render("menu_preview.html", nav="home")
+
+
 @app.get("/about", response_class=HTMLResponse)
 def about():
     return _render("about.html", nav="about")
@@ -1227,7 +1265,7 @@ def atlas_page(rel: str, request: Request):
                                         canonical=rec.get("canonical"),
                                         body=ATW.rewrite_links(rec["body_html"], BASE),
                                         variant_gene=variant_gene,
-                                        nav="atlas"))
+                                        nav=f"atlas_{etype}"))
         if leaf == "index.md":
             rec = ATW.entity(etype, slug)
             if rec is None:
