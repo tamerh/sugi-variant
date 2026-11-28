@@ -228,6 +228,15 @@ def count() -> int:
     return int(row[0]) if row else 0
 
 
+def type_counts() -> dict:
+    """{type: entities} for the entry page."""
+    if not cache_enabled():
+        return {}
+    rows = _index_db().execute(
+        "SELECT type, COUNT(*) FROM entity GROUP BY type").fetchall()
+    return {r[0]: r[1] for r in rows}
+
+
 def slugs(offset: int, limit: int) -> list[tuple[str, str]]:
     """A stable page of (type, slug), for the sitemap chunks."""
     if not cache_enabled() or offset < 0 or limit <= 0:

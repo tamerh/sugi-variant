@@ -21,5 +21,11 @@
   <script defer src="{{ base }}/static/js/atlas-entity.js?v={{ css_v() }}"></script>
 {% endblock %}
 {% block content %}
+  {% if variant_gene %}
+  <a class="vd-atlas-cta atlas-variant-cta" href="{{ base }}/gene/{{ variant_gene.gene }}">
+    <span class="vd-atlas-cta-main">{{ "{:,}".format(variant_gene.n) }} ClinVar variant pages for {{ variant_gene.gene }} →</span>
+    <span class="vd-atlas-cta-sub">Classification, gnomAD frequency, AlphaMissense, conservation, ClinGen codes and flagged disagreements</span>
+  </a>
+  {% endif %}
   <div class="atlas-entity-embed">{{ body|safe }}</div>
 {% endblock %}

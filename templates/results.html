@@ -7,6 +7,7 @@
     <p class="hero-eyebrow">Sugi Variant · search</p>
     <h1 class="hero-title">
       {% if hits %}{{ hits|length }} match{{ 'es' if hits|length != 1 }} for “{{ term }}”
+      {% elif entities %}{{ entities|length }} entity page{{ 's' if entities|length != 1 }} for “{{ term }}”
       {% else %}No page for “{{ term }}”{% endif %}
     </h1>
     <p class="hero-lead">
@@ -14,6 +15,8 @@
         <code>{{ term }}</code> is position-level and maps to several ClinVar variations — pick the one you mean.
       {% elif hits %}
         More than one variant matches — pick the exact change.
+      {% elif entities %}
+        No variant page for “{{ term }}”. These are reference pages for the entity itself — function, structure, pathways, disease and drug links.
       {% elif kind == 'rsid' %}
         <code>{{ term }}</code> resolves in dbSNP, but has no ClinVar germline record we build a page for. That is not a statement about its pathogenicity.
       {% elif kind == 'coordinate' %}
@@ -23,10 +26,27 @@
       {% elif kind == 'unparsed' %}
         Couldn’t read that as a variant. Try <code>GENE change</code> (e.g. <code>PTEN R130Q</code>), an HGVS form (<code>PTEN c.389G&gt;A</code>), or an rsID (<code>rs121909229</code>).
       {% else %}
-        Nothing matched. Try <code>GENE change</code> (e.g. <code>PTEN R130Q</code>) or an rsID.
+        Nothing matched. Try <code>GENE change</code> (e.g. <code>PTEN R130Q</code>), an rsID, or a gene, disease or drug name.
       {% endif %}
     </p>
   </section>
+
+  {% if entities %}
+  <section class="entity-main">
+    <h2 class="section-title">Gene, disease and drug pages <span class="dz-count">{{ entities|length }}</span></h2>
+    <p class="section-sub" style="margin:-.4rem 0 .8rem">These are reference pages for the entity itself — function, structure, pathways, disease and drug links — not variant pages.</p>
+    <ul class="dz-list">
+      {% for e in entities %}
+      <li class="dz-row">
+        <a class="dz-row-link" href="{{ base }}/atlas/{{ e.type }}/{{ e.slug }}/">
+          <span class="dz-row-name">{{ e.name }}</span>
+          <span class="vv-pill ac-{{ e.type }}">{{ e.type }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 
   {% if hits %}
   <section class="entity-main">

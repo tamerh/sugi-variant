@@ -799,13 +799,14 @@ def resolve_query(q):
     return ("query" if (tried_gene or _index()) else "nogene", q, [])
 
 
-def _resolution_response(kind, term, hits):
+def _resolution_response(kind, term, hits, entities=None):
     """One hit → redirect to its page; else render the results/disambiguation page."""
-    if len(hits) == 1:
+    if len(hits) == 1 and not entities:
         if hits[0].get("kind") == "gene":
             return RedirectResponse(f"{BASE}/gene/{hits[0]['gene']}", status_code=307)
         return RedirectResponse(f"{BASE}/{hits[0]['canonical_slug']}", status_code=307)
-    return HTMLResponse(_render("results.html", kind=kind, term=term, hits=hits))
+    return HTMLResponse(_render("results.html", kind=kind, term=term, hits=hits,
+                                entities=entities or []))
 
 
 # ── disagreement browse view ────────────────────────────────────────────────────
@@ -1010,11 +1011,27 @@ def home(q: str = ""):
         kind, term, hits = resolve_query(q)
         if not hits and _sv_lookup(q):
             return RedirectResponse(f"{BASE}/sv/{q}", status_code=307)
+        if not hits and ATW.enabled() and ATW.cache_enabled():
+            # Nothing in the variant corpora: ask Atlas, the other half of this app.
+            # A single entity redirects; several render the labelled list, because a
+            # name that matches two entity pages must not be silently chosen.
+            ents = ATW.find(q, 8)
+            if len(ents) == 1:
+                e = ents[0]
+                return RedirectResponse(
+                    f"{BASE}/atlas/{e['type']}/{e['slug']}/", status_code=307)
+            if ents:
+                return _resolution_response(kind, term, [], entities=ents)
         return _resolution_response(kind, term, hits)
     s = _corpus_stats()
+    by_type = ATW.type_counts() if (ATW.enabled() and ATW.cache_enabled()) else {}
     return HTMLResponse(_render("home.html", n_variants=s["variants"],
                                 n_genes=s["genes"], n_flagged=s["flagged"],
                                 n_pathogenic=s.get("pathogenic"), n_vus=s.get("vus"),
+                                n_entities=sum(by_type.values()),
+                                n_diseases=by_type.get("disease") or 0,
+                                n_drugs=by_type.get("drug") or 0,
+                                n_entity_genes=by_type.get("gene") or 0,
                                 nav="home"))
 
 
@@ -1146,6 +1163,14 @@ def atlas_page(rel: str, request: Request):
             rec = ATW.entity(etype, slug)
             if rec is None:
                 raise StarletteHTTPException(404, "Not found.")
+            # A gene entity page links back to its variant pages. Not the other way
+            # round only: the two directions are what keeps two corpora one site.
+            variant_gene = None
+            if etype == "gene":
+                ix = _index()
+                n = IX.gene_count(ix, slug) if ix else 0
+                if n:
+                    variant_gene = {"gene": slug, "n": n}
             # A bare str return would be JSON-encoded by FastAPI; this route can also
             # return Redirect/Response, so the content type has to be explicit here.
             return HTMLResponse(_render("atlas_entity.html",
@@ -1153,6 +1178,7 @@ def atlas_page(rel: str, request: Request):
                                         description=ATW.excerpt(rec),
                                         canonical=rec.get("canonical"),
                                         body=ATW.rewrite_links(rec["body_html"], BASE),
+                                        variant_gene=variant_gene,
                                         nav="atlas"))
         if leaf == "index.md":
             rec = ATW.entity(etype, slug)

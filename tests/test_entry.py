@@ -1,0 +1,121 @@
+"""Phase 3b: the entry page and the one resolver behind it.
+
+The entry page is a hero and two cards; the resolver is the part with rules. Variant
+pages and Atlas pages keep their URLs, so "where does this search go" has to be
+answerable from the corpora, not from a path prefix.
+"""
+from __future__ import annotations
+
+import gzip
+import pickle
+import sqlite3
+
+import pytest
+from starlette.testclient import TestClient
+
+import app as A
+from sugivariant import atlas_corpus as AC
+from sugivariant import atlas_web as ATW
+
+FRAGMENT = (
+    '<article class="entity-page" data-entity-type="gene">'
+    '<div class="container container-wide">'
+    '<p class=breadcrumb><a href=/atlas/>Atlas</a></p>'
+    '<header class=entity-header><h1>BRCA1</h1></header>'
+    '<div class=entity-layout><div class=entity-main><div class=entity-body>'
+    '<h2 id=summary>Summary</h2><p>Context.</p></div></div></div>'
+    '<footer class=entity-footer><h3>About this page</h3></footer>'
+    '</div></article>'
+)
+
+
+@pytest.fixture()
+def corpus(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    (cache / "gene").mkdir(parents=True)
+    for slug in ("BRCA1", "BRCA1-OT1"):
+        rec = {"schema": "sugi-atlas-entity/1", "type": "gene", "slug": slug,
+               "title": f"{slug} gene", "canonical": f"https://sugi.bio/atlas/gene/{slug}/",
+               "body_html": FRAGMENT, "body_md": f"# {slug}\n\n## Summary\n\nContext.\n",
+               "sections": [], "frag_sha": "a", "md_sha": "b", "bytes": len(FRAGMENT)}
+        with gzip.open(cache / "gene" / f"{slug}.pkl.gz", "wb") as f:
+            pickle.dump(rec, f)
+    index = tmp_path / "atlas_index.db"
+    conn = sqlite3.connect(index)
+    conn.executescript(
+        "CREATE TABLE entity(type TEXT, slug TEXT, path TEXT, title TEXT, canonical TEXT,"
+        " frag_sha TEXT, md_sha TEXT, bytes INTEGER, sections TEXT, PRIMARY KEY(type,slug));"
+        "CREATE TABLE alias(key TEXT, type TEXT, slug TEXT, name TEXT);"
+        "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);")
+    for slug in ("BRCA1", "BRCA1-OT1"):
+        conn.execute("INSERT INTO entity VALUES(?,?,?,?,?,?,?,?,?)",
+                     ("gene", slug, f"gene/{slug}.pkl.gz", f"{slug} gene", None,
+                      "a", "b", len(FRAGMENT), "[]"))
+    conn.commit()
+    conn.close()
+    keys = ("ROOT", "REDIRECTS", "CACHE", "INDEX", "ENABLED", "RELEASE",
+            "RELEASE_MODE", "_lru", "_lru_bytes", "_tls", "_redirects", "_sha_cache")
+    saved = {k: getattr(ATW, k) for k in keys}
+    ATW.configure(AC.describe(cache, index))
+    yield
+    for k, v in saved.items():
+        setattr(ATW, k, v)
+
+
+@pytest.fixture()
+def client(corpus, monkeypatch):
+    # No variant index in these tests: the variant resolvers answer "nothing".
+    monkeypatch.setattr(A, "_index", lambda: None)
+    monkeypatch.setattr(A, "resolve_query", lambda q: ("unparsed", q, []))
+    monkeypatch.setattr(A, "_sv_lookup", lambda q: [])
+    return TestClient(A.app)
+
+
+def test_a_disease_name_goes_to_its_atlas_page(client):
+    r = client.get("/", params={"q": "BRCA1-OT1"}, follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"].endswith("/atlas/gene/BRCA1-OT1/")
+
+
+def test_several_entities_render_a_labelled_list_not_a_guess(client):
+    r = client.get("/", params={"q": "BRCA1"})
+    assert r.status_code == 200
+    assert "Gene, disease and drug pages" in r.text
+    assert "/atlas/gene/BRCA1-OT1/" in r.text
+
+
+def test_a_true_miss_is_still_the_no_page_result(client):
+    r = client.get("/", params={"q": "zzzqqq9"})
+    assert r.status_code == 200
+    assert "No page for" in r.text
+
+
+def test_a_variant_hit_still_wins_and_redirects_as_before(client, monkeypatch):
+    monkeypatch.setattr(A, "resolve_query", lambda q: (
+        "variant", q, [{"kind": "variant", "gene": "PTEN",
+                        "canonical_slug": "pten-p-arg130gln", "hgvs_p": "p.Arg130Gln",
+                        "hgvs_c": "c.389G>A", "classification": "Pathogenic",
+                        "review_status": "reviewed by expert panel"}]))
+
+    r = client.get("/", params={"q": "PTEN R130Q"}, follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"].endswith("/pten-p-arg130gln")
+
+
+def test_the_entry_page_shows_both_corpora(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Variant pages" in r.text
+    assert "Gene, disease and drug pages" in r.text
+    assert "hero-chip-entity" in r.text      # an Atlas example, not styled as a drug
+    assert "/atlas/drug/imatinib/" in r.text
+
+
+def test_an_atlas_gene_page_points_back_at_its_variant_pages(corpus, monkeypatch):
+    monkeypatch.setattr(A, "_index", lambda: object())
+    monkeypatch.setattr(A.IX, "gene_count", lambda conn, gene: 7)
+    client = TestClient(A.app)
+    r = client.get("/atlas/gene/BRCA1/")
+    assert r.status_code == 200
+    assert "7 ClinVar variant pages for BRCA1" in r.text
+    assert "/gene/BRCA1" in r.text
