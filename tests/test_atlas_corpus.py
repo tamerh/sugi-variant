@@ -199,7 +199,7 @@ def test_resolve_json_puts_the_atlas_page_beside_a_gene_hit(tmp_path, monkeypatc
     assert hit["atlas_markdown_url"].endswith("/atlas/gene/BRCA1/index.md")
 
 
-def test_suggest_merges_atlas_entities_without_duplicating_a_gene(tmp_path, monkeypatch):
+def test_suggest_merges_atlas_entities_and_labels_the_page_kind(tmp_path, monkeypatch):
     from starlette.testclient import TestClient
 
     import app as A

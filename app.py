@@ -1120,7 +1120,12 @@ def suggest(q: str = ""):
     """
     from fastapi.responses import JSONResponse
     ix = _index()
-    items = IX.suggest(ix, q) if ix else []
+    atlas_ready = bool(q and len(q.strip()) >= 2 and ATW.enabled()
+                       and ATW.cache_enabled())
+    # Reserve room for the entity rows. Without this, a gene prefix with many
+    # matches (TP53BP1, TP53BP2, …) filled all ten rows and the gene page itself
+    # never appeared — the two corpora are meant to share this box.
+    items = IX.suggest(ix, q, 6 if atlas_ready else 8) if ix else []
     for it in items:
         # A gene row from the variant corpus is a page *of variants*; the entity row
         # below it is the gene page. Two different pages, two different words.
@@ -1128,11 +1133,10 @@ def suggest(q: str = ""):
             it["badge"] = "variants"
             n = (it.get("sub") or "").split(" ")[0].replace(",", "")
             it["sub"] = f"{int(n):,}" if n.isdigit() else (it.get("sub") or "")
-    if q and len(q.strip()) >= 2 and ATW.enabled() and ATW.cache_enabled():
-        seen = {(i.get("label") or "").upper() for i in items if i.get("kind") == "gene"}
-        for e in ATW.find(q, 3):
-            if e["type"] == "gene" and e["slug"].upper() in seen:
-                continue
+    if atlas_ready:
+        # Both rows for a gene are kept: "variants BRCA1 11,591" and "gene BRCA1
+        # function & context" are different pages, and the label says which is which.
+        for e in ATW.find(q, 4):
             items.append({
                 "kind": f"atlas_{e['type']}",
                 "badge": e["type"],          # gene · disease · drug
@@ -1140,6 +1144,20 @@ def suggest(q: str = ""):
                 "label": e["name"],
                 "sub": _ENTITY_SUB.get(e["type"], ""),
             })
+        # Exact matches first, in both corpora: typing TP53 must not bury the gene page
+        # under TP53BP1, TP53BP2 and the rest of the prefix. Stable sort, so a variant
+        # change ("TP53 R175H") keeps its relevance order untouched.
+        qs = q.strip().upper()
+
+        def _exact(it):
+            if it.get("kind") == "gene":
+                return (it.get("label") or "").strip().upper() == qs
+            if str(it.get("kind", "")).startswith("atlas_"):
+                leaf = (it.get("url") or "").strip("/").split("/")[-1]
+                return leaf.upper() == qs or (it.get("label") or "").strip().upper() == qs
+            return False
+
+        items.sort(key=lambda it: 0 if _exact(it) else 1)
     return JSONResponse(items[:10], headers={"Cache-Control": "public, max-age=60"})
 
 

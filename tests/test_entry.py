@@ -122,3 +122,19 @@ def test_an_atlas_gene_page_points_back_at_its_variant_pages(corpus, monkeypatch
     assert r.status_code == 200
     assert "7 ClinVar variant pages for BRCA1" in r.text
     assert "/gene/BRCA1" in r.text
+
+
+def test_a_gene_offers_both_pages_with_different_badges(corpus, monkeypatch):
+    """The variant list and the gene page are different destinations; the box has to
+    offer both, and the badge has to say which is which."""
+    monkeypatch.setattr(A, "_index", lambda: object())
+    monkeypatch.setattr(A.IX, "suggest", lambda conn, q, limit=8: [
+        {"kind": "gene", "url": "gene/BRCA1", "label": "BRCA1",
+         "sub": "11,591 variants"}])
+    client = TestClient(A.app)
+    d = client.get("/suggest.json", params={"q": "BRCA1"}).json()
+    variants = [i for i in d if i["badge"] == "variants"]
+    genes = {i["url"] for i in d if i["badge"] == "gene"}
+    assert variants[0]["url"] == "gene/BRCA1"
+    assert variants[0]["sub"] == "11,591"
+    assert "atlas/gene/BRCA1/" in genes
