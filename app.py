@@ -103,7 +103,7 @@ def _current_nav_key(nav_value):
 
 env.globals["nav_items"] = NAV_ITEMS
 env.globals["current_nav_key"] = _current_nav_key
-MENU_VARIANT = (os.environ.get("MENU_VARIANT") or "browse").strip().lower()
+MENU_VARIANT = (os.environ.get("MENU_VARIANT") or "flat").strip().lower()
 MENU_PREVIEW = (os.environ.get("MENU_PREVIEW") or "").strip().lower() in ("1", "true", "yes")
 env.globals["menu_variant"] = MENU_VARIANT
 
