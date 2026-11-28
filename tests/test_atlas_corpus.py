@@ -212,7 +212,8 @@ def test_suggest_merges_atlas_entities_without_duplicating_a_gene(tmp_path, monk
     d = client.get("/suggest.json", params={"q": "BRCA1"}).json()
     assert d and d[0]["kind"] == "atlas_gene"
     assert d[0]["url"] == "atlas/gene/BRCA1/"
-    assert d[0]["badge"] == "atlas gene"
+    assert d[0]["badge"] == "gene"
+    assert d[0]["sub"] == "function & context"
     assert sum(1 for i in d if i.get("label") == "BRCA1") == 1
 
     # Two characters is the floor, exactly as the variant suggester has it.

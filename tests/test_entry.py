@@ -80,7 +80,9 @@ def test_a_disease_name_goes_to_its_atlas_page(client):
 def test_several_entities_render_a_labelled_list_not_a_guess(client):
     r = client.get("/", params={"q": "BRCA1"})
     assert r.status_code == 200
-    assert "Gene, disease and drug pages" in r.text
+    # Grouped by page kind, so the kind is the heading and not a pill on every row.
+    assert ">Genes " in r.text
+    assert ">Genes, diseases" not in r.text
     assert "/atlas/gene/BRCA1-OT1/" in r.text
 
 
@@ -106,9 +108,10 @@ def test_the_entry_page_shows_both_corpora(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "Variant pages" in r.text
-    assert "Gene, disease and drug pages" in r.text
-    assert "hero-chip-entity" in r.text      # an Atlas example, not styled as a drug
+    assert "Genes, diseases &amp; drugs" in r.text
+    assert "hero-chip-entity" in r.text      # an entity example, not styled as a drug
     assert "/atlas/drug/imatinib/" in r.text
+    assert "genes with variants" in r.text   # the two gene counts are not confused
 
 
 def test_an_atlas_gene_page_points_back_at_its_variant_pages(corpus, monkeypatch):

@@ -47,8 +47,8 @@
       </a>
       <a class="hero-entry" href="{{ base }}/atlas/">
         <span class="hero-entry-n">{{ "{:,}".format(n_entities) }}</span>
-        <span class="hero-entry-label">Gene, disease and drug pages</span>
-        <span class="hero-entry-sub">{{ "{:,}".format(n_entity_genes) }} genes, {{ "{:,}".format(n_diseases) }} diseases and {{ "{:,}".format(n_drugs) }} drugs — function, structure, pathways, constraint and links.</span>
+        <span class="hero-entry-label">Genes, diseases &amp; drugs</span>
+        <span class="hero-entry-sub">{{ "{:,}".format(n_entity_genes) }} genes, {{ "{:,}".format(n_diseases) }} diseases and {{ "{:,}".format(n_drugs) }} drugs — function, structure, pathways and links.</span>
       </a>
     </div>
     {% endif %}
@@ -63,10 +63,8 @@
     <div class="hero-stats">
       <span class="hero-stat"><strong>{{ "{:,}".format(n_variants) }}</strong> variants</span>
       <span class="hero-stat-sep">·</span>
-      <span class="hero-stat"><strong>{{ "{:,}".format(n_genes) }}</strong> genes</span>
+      <span class="hero-stat"><strong>{{ "{:,}".format(n_genes) }}</strong> genes with variants</span>
       {% if n_entities %}
-      <span class="hero-stat-sep">·</span>
-      <span class="hero-stat"><strong>{{ "{:,}".format(n_entities) }}</strong> entity pages</span>
       {% endif %}
       <span class="hero-stat-sep">·</span>
       <span class="hero-stat"><strong>{{ "{:,}".format(n_flagged) }}</strong> QC-flagged</span>

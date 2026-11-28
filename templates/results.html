@@ -7,7 +7,7 @@
     <p class="hero-eyebrow">Sugi Variant · search</p>
     <h1 class="hero-title">
       {% if hits %}{{ hits|length }} match{{ 'es' if hits|length != 1 }} for “{{ term }}”
-      {% elif entities %}{{ entities|length }} entity page{{ 's' if entities|length != 1 }} for “{{ term }}”
+      {% elif entities %}{{ entities|length }} page{{ 's' if entities|length != 1 }} for “{{ term }}”
       {% else %}No page for “{{ term }}”{% endif %}
     </h1>
     <p class="hero-lead">
@@ -16,7 +16,7 @@
       {% elif hits %}
         More than one variant matches — pick the exact change.
       {% elif entities %}
-        No variant page for “{{ term }}”. These are reference pages for the entity itself — function, structure, pathways, disease and drug links.
+        No variant page for “{{ term }}”. These pages describe the gene, disease or drug itself.
       {% elif kind == 'rsid' %}
         <code>{{ term }}</code> resolves in dbSNP, but has no ClinVar germline record we build a page for. That is not a statement about its pathogenicity.
       {% elif kind == 'coordinate' %}
@@ -31,22 +31,20 @@
     </p>
   </section>
 
-  {% if entities %}
+  {% for grp in entity_groups %}
   <section class="entity-main">
-    <h2 class="section-title">Gene, disease and drug pages <span class="dz-count">{{ entities|length }}</span></h2>
-    <p class="section-sub" style="margin:-.4rem 0 .8rem">These are reference pages for the entity itself — function, structure, pathways, disease and drug links — not variant pages.</p>
+    <h2 class="section-title">{{ grp.label }} <span class="dz-count">{{ grp.rows|length }}</span></h2>
     <ul class="dz-list">
-      {% for e in entities %}
+      {% for e in grp.rows %}
       <li class="dz-row">
         <a class="dz-row-link" href="{{ base }}/atlas/{{ e.type }}/{{ e.slug }}/">
           <span class="dz-row-name">{{ e.name }}</span>
-          <span class="vv-pill ac-{{ e.type }}">{{ e.type }}</span>
         </a>
       </li>
       {% endfor %}
     </ul>
   </section>
-  {% endif %}
+  {% endfor %}
 
   {% if hits %}
   <section class="entity-main">

@@ -799,6 +799,24 @@ def resolve_query(q):
     return ("query" if (tried_gene or _index()) else "nogene", q, [])
 
 
+_ENTITY_ORDER = (("gene", "Genes"), ("disease", "Diseases"), ("drug", "Drugs"))
+
+
+def _entity_groups(entities):
+    """Entities grouped by page kind, in a fixed order.
+
+    Grouped rather than one mixed list with a pill on every row: under the umbrella
+    the kind is the heading, so repeating it per row is noise. Rows are alphabetical.
+    """
+    groups = []
+    for etype, label in _ENTITY_ORDER:
+        rows = sorted((e for e in entities if e["type"] == etype),
+                      key=lambda e: (e.get("name") or "").lower())
+        if rows:
+            groups.append({"label": label, "rows": rows})
+    return groups
+
+
 def _resolution_response(kind, term, hits, entities=None):
     """One hit → redirect to its page; else render the results/disambiguation page."""
     if len(hits) == 1 and not entities:
@@ -806,7 +824,8 @@ def _resolution_response(kind, term, hits, entities=None):
             return RedirectResponse(f"{BASE}/gene/{hits[0]['gene']}", status_code=307)
         return RedirectResponse(f"{BASE}/{hits[0]['canonical_slug']}", status_code=307)
     return HTMLResponse(_render("results.html", kind=kind, term=term, hits=hits,
-                                entities=entities or []))
+                                entities=entities or [],
+                                entity_groups=_entity_groups(entities or [])))
 
 
 # ── disagreement browse view ────────────────────────────────────────────────────
@@ -1086,6 +1105,10 @@ def variant_set(v: str = "", q: str = ""):
                                 severity=_FLAG_SEVERITY, nav="set", capped=capped))
 
 
+_ENTITY_SUB = {"gene": "function & context", "disease": "clinical features",
+               "drug": "targets & indications"}
+
+
 @app.get("/suggest.json")
 def suggest(q: str = ""):
     """Type-ahead over both corpora.
@@ -1098,6 +1121,13 @@ def suggest(q: str = ""):
     from fastapi.responses import JSONResponse
     ix = _index()
     items = IX.suggest(ix, q) if ix else []
+    for it in items:
+        # A gene row from the variant corpus is a page *of variants*; the entity row
+        # below it is the gene page. Two different pages, two different words.
+        if it.get("kind") == "gene":
+            it["badge"] = "variants"
+            n = (it.get("sub") or "").split(" ")[0].replace(",", "")
+            it["sub"] = f"{int(n):,}" if n.isdigit() else (it.get("sub") or "")
     if q and len(q.strip()) >= 2 and ATW.enabled() and ATW.cache_enabled():
         seen = {(i.get("label") or "").upper() for i in items if i.get("kind") == "gene"}
         for e in ATW.find(q, 3):
@@ -1105,10 +1135,10 @@ def suggest(q: str = ""):
                 continue
             items.append({
                 "kind": f"atlas_{e['type']}",
-                "badge": f"atlas {e['type']}",
+                "badge": e["type"],          # gene · disease · drug
                 "url": f"atlas/{e['type']}/{e['slug']}/",
                 "label": e["name"],
-                "sub": "entity page",
+                "sub": _ENTITY_SUB.get(e["type"], ""),
             })
     return JSONResponse(items[:10], headers={"Cache-Control": "public, max-age=60"})
 

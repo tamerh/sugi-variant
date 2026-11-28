@@ -716,3 +716,16 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 @media (max-width: 620px) {
   .hero-search-box textarea.hero-search-input { min-height: 3.6rem; }
 }
+
+/* ── search rows: say the kind, then the name; do not crowd a phone ──────────
+   The badge is the page kind (gene · disease · drug · variants · variant). On a
+   narrow screen the right-hand sub is the first thing to go, and the name ellipsises
+   instead of wrapping into the badge column. */
+.ac-kind.ac-atlas_gene { background: var(--accent-soft, var(--vus-soft)); color: var(--accent, #2563eb); }
+.ac-kind.ac-atlas_disease { background: var(--dz-soft, var(--vus-soft)); color: var(--dz, #b45309); }
+.ac-kind.ac-atlas_drug { background: var(--vus-soft, #f2f3f4); color: var(--fg, #111827); }
+.ac-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 620px) {
+  .ac-sub { display: none; }
+  .ac-item { gap: .45rem; }
+}
