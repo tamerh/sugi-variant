@@ -105,6 +105,17 @@ MENU_VARIANT = (os.environ.get("MENU_VARIANT") or "flat").strip().lower()
 MENU_PREVIEW = (os.environ.get("MENU_PREVIEW") or "").strip().lower() in ("1", "true", "yes")
 env.globals["menu_variant"] = MENU_VARIANT
 
+# The papers' own titles, verbatim from the artifacts (static/preprint/main.html and
+# static/preprint/atlas/main.html). One source, because a card and a citation that
+# disagree about what they cite are worse than either being stale.
+PREPRINT_TITLES = {
+    "variant": "Sugi Variant: A Deterministic Per-Variant Germline Reference from a "
+               "Knowledge Graph for Humans and AI Agents",
+    "atlas": "Sugi Atlas: A Comprehensive, Deterministic Biomedical Catalog from a "
+             "Knowledge Graph for Humans and AI Agents",
+}
+env.globals["preprint_titles"] = PREPRINT_TITLES
+
 # ── classification → colour class + display + star rendering (template helpers) ─
 _CLS_CLASS = {
     "pathogenic": "path", "likely pathogenic": "lpath",
@@ -189,12 +200,27 @@ app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 # CSS under .preprint-doc. Here we lift the <body> inner HTML once at import and
 # rewrite the relative SVG figure refs to the served static path. The make4ht global
 # CSS is NOT loaded site-wide — the scoped copy is linked only on the method page.
+def _prefix_ids(body: str, prefix: str) -> str:
+    """Give one paper's ids and in-page links a namespace.
+
+    Both papers define `intro`, `methods`, `TBL-1-*` and so on. Inlined together on one
+    page that is 77 duplicate ids, and the second paper's table-of-contents links jump
+    into the first paper. Prefixing both sides keeps each paper's own anchors working.
+    """
+    body = re.sub(r'id=(["\'])([^"\']+)\1', lambda m: f'id={m.group(1)}{prefix}{m.group(2)}{m.group(1)}', body)
+    body = re.sub(r"id=([A-Za-z0-9_.:-]+)(?=[\s>])", lambda m: f"id={prefix}{m.group(1)}", body)
+    body = re.sub(r'href=(["\']?)#([^"\'\s>]+)', lambda m: f'href={m.group(1)}#{prefix}{m.group(2)}', body)
+    return body
+
+
 def _preprint_body():
     html = (ROOT / "static" / "preprint" / "main.html").read_text(encoding="utf-8")
     body = html.split("<body>", 1)[1].split("</body>", 1)[0]
     # main0x/1x/….svg -> {base}/static/preprint/…  (keeps make4ht's single-quote form)
     body = re.sub(r"src='(main[0-9]+x\.svg)'", rf"src='{BASE}/static/preprint/\1'", body)
-    return body
+    # The two papers share ids (intro, methods, TBL-1-*); namespace this one so its
+    # anchors resolve inside it and not into the other paper.
+    return _prefix_ids(body, "pv-")
 
 
 try:
@@ -208,8 +234,9 @@ def _atlas_preprint_body():
     migration/build_atlas_preprint.py (its CSS is scoped under .atlas-preprint)."""
     html = (ROOT / "static" / "preprint" / "atlas" / "main.html").read_text(encoding="utf-8")
     body = html.split("<body>", 1)[1].split("</body>", 1)[0]
-    return re.sub(r"src='(main[0-9]+x\.svg)'",
+    body = re.sub(r"src='(main[0-9]+x\.svg)'",
                   rf"src='{BASE}/static/preprint/atlas/\1'", body)
+    return _prefix_ids(body, "pa-")
 
 
 try:
@@ -579,6 +606,9 @@ def _load_release():
     _RELEASE_VERSION = data.get("variant_version") or _RELEASE_ID
     _RELEASE_META = data
     atlas = ((data.get("corpora") or {}).get("atlas") or {})
+    if not atlas:
+        # A release that names no Atlas corpus must not serve one from the environment.
+        ATW.disable()
     if atlas:
         # The release names an Atlas corpus: adopt its paths, then re-check the anchors
         # (index sha, counts, the site anchors, the redirect table). A mismatch means
@@ -1073,7 +1103,7 @@ def home(q: str = ""):
         kind, term, hits = resolve_query(q)
         if not hits and _sv_lookup(q):
             return RedirectResponse(f"{BASE}/sv/{q}", status_code=307)
-        if not hits and ATW.enabled() and ATW.cache_enabled():
+        if not hits and ATW.servable():
             # Nothing in the variant corpora: ask Atlas, the other half of this app.
             # A single entity redirects; several render the labelled list, because a
             # name that matches two entity pages must not be silently chosen.
@@ -1163,8 +1193,7 @@ def suggest(q: str = ""):
     """
     from fastapi.responses import JSONResponse
     ix = _index()
-    atlas_ready = bool(q and len(q.strip()) >= 2 and ATW.enabled()
-                       and ATW.cache_enabled())
+    atlas_ready = bool(q and len(q.strip()) >= 2 and ATW.servable())
     # Reserve room for the entity rows. Without this, a gene prefix with many
     # matches (TP53BP1, TP53BP2, …) filled all ten rows and the gene page itself
     # never appeared — the two corpora are meant to share this box.
@@ -1313,6 +1342,9 @@ def atlas_page(rel: str, request: Request):
             md = rec.get("body_md") or ""
             if not md:
                 raise StarletteHTTPException(404, "No markdown twin.")
+            # The HTML fragment goes through rewrite_links; the twin must too, or its
+            # 191 /atlas links leave the deployment behind the dev prefix.
+            md = ATW.rewrite_links(md, BASE)
             etag = '"' + (rec.get("md_sha") or "")[:32] + '"'
             headers = {"Cache-Control": _ATLAS_CACHE, "ETag": etag,
                        "Content-Type": "text/markdown; charset=utf-8"}
@@ -1490,7 +1522,7 @@ def resolve_json(q: str = "", gene: str = "", slug: str = "", limit: int = 10):
                     if not hits:
                         hits = [_hit_small(r)
                                 for r in (_vcv_hits(q) or _index_hits(q) or [])]
-    geo = bool((q or slug) and ATW.enabled() and ATW.cache_enabled())
+    geo = bool((q or slug) and ATW.servable())
     if not hits and geo:
         # Nothing in the variant corpora. Ask Atlas: a disease or drug name has no
         # variant page at all, and a gene symbol with no classified variants still
@@ -1575,7 +1607,7 @@ def sitemap():
         raise StarletteHTTPException(503, "Sitemap needs the resolution index; run sugivariant.index.")
     lm = _index_lastmod()
     sv_lm = _sv_lastmod()
-    atlas_n = ATW.count() if (ATW.enabled() and ATW.cache_enabled()) else 0
+    atlas_n = ATW.count() if ATW.servable() else 0
     atlas_lm = _atlas_lastmod() if atlas_n else None
     if (_SITEMAP_INDEX_CACHE and _SITEMAP_INDEX_CACHE[0] == lm
             and _SITEMAP_INDEX_CACHE[1] == sv_lm
@@ -1632,7 +1664,7 @@ def sitemap_sv(chunk: int):
 def sitemap_atlas(chunk: int):
     """One urlset per 50k Atlas entities. Registered before /sitemap-{gene}.xml, or
     the gene route would swallow `atlas-1`."""
-    if not (ATW.enabled() and ATW.cache_enabled()) or chunk < 1:
+    if not ATW.servable() or chunk < 1:
         raise StarletteHTTPException(404, "No Atlas sitemap.")
     rows = ATW.slugs((chunk - 1) * _ATLAS_CHUNK, _ATLAS_CHUNK)
     if not rows:

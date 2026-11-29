@@ -51,3 +51,18 @@ def test_method_redirects_into_the_about_anchor():
 def test_both_layouts_exist():
     assert 'class="preprint-duo is-side"' in _get("/about").text
     assert 'class="preprint-duo is-stacked"' in _get("/about?layout=stacked").text
+
+
+def test_the_two_papers_do_not_share_element_ids():
+    """They both define intro/methods/TBL-1-*; inlined together the second paper's
+    table-of-contents links jumped into the first. Each paper is namespaced, so no
+    shared name exists unprefixed and each paper keeps its own anchors."""
+    import re
+
+    html = _get("/about").text
+    ids = [a or b or c for a, b, c in re.findall(
+        r"""id=(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.:-]+))""", html)]
+    assert sum(1 for i in ids if i.startswith("pv-")) > 100
+    assert sum(1 for i in ids if i.startswith("pa-")) > 100
+    for shared in ("introduction", "methods", "results", "TBL-1", "TBL-1-1"):
+        assert shared not in ids, f"{shared} is still a shared, unprefixed id"

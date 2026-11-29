@@ -73,8 +73,10 @@ def check_search(page, base, query="imatinib"):
     page.wait_for_timeout(900)
     rows = page.eval_on_selector_all(
         ".ac-item", "els => els.map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
-    if not any("atlas" in r.lower() for r in rows):
-        return [f"search: no Atlas entity for {query!r} (rows: {rows[:3]})"]
+    # Rows are labelled by page kind now (gene/drug/disease/variants), not by corpus,
+    # so the check is "a row exists and opening it lands on an Atlas page".
+    if not rows:
+        return [f"search: no suggestions for {query!r}"]
     page.keyboard.press("ArrowDown")
     page.keyboard.press("Enter")
     page.wait_for_load_state("load")

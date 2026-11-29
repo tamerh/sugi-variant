@@ -23,6 +23,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import mimetypes
 import os
 import pickle
 import re
@@ -44,7 +45,9 @@ RELEASE_MODE = False
 RELEASE_PROBLEMS: list[str] = []
 
 _lock = threading.Lock()
-_lru: dict[str, dict] = {}
+# Ordered least-recently-used first, so eviction takes the tail instead of dropping the
+# whole cache (the old code cleared everything when it hit the budget).
+_lru: "dict[str, dict]" = __import__("collections").OrderedDict()
 _lru_bytes = 0
 _tls = threading.local()
 
@@ -57,6 +60,25 @@ _redirects: dict[str, str] | None = None
 
 def enabled() -> bool:
     return ENABLED
+
+
+def disable(reason: str = "") -> None:
+    """Release mode with no Atlas corpus: env must not keep Atlas alive."""
+    global ENABLED, RELEASE
+    ENABLED = False
+    RELEASE = None
+    RELEASE_PROBLEMS[:] = [reason] if reason else []
+
+
+def servable() -> bool:
+    """True only when Atlas may actually be served.
+
+    In release mode this is false whenever the corpus failed its anchors: a release
+    must not advertise, resolve or compose pages that /atlas refuses to serve. Without
+    this, a mismatch produced sitemap entries, resolver hits and redirects pointing at
+    a 503 page -- worse than one visible deployment error.
+    """
+    return ENABLED and cache_enabled() and not RELEASE_PROBLEMS
 
 
 def _resolve_path(path, cache_dir):
@@ -160,11 +182,13 @@ def target_for(rel: str) -> tuple[str, str] | None:
     if "." in last and not last.endswith(".html"):
         # any other file (assets) is served from the tree as-is
         return ("file", clean)
+    if last == "index.html":
+        # /atlas/gene/BRCA1/index.html is the same page as /atlas/gene/BRCA1/; send it
+        # to the canonical form instead of 301ing it to ".../index.html/".
+        return ("redirect", public[:-len("index.html")])
     if not public.endswith("/"):
         # Atlas canonical form is the trailing slash.
         return ("redirect", public + "/")
-    if last == "index.html":
-        return ("file", clean)
     return ("file", clean + "/index.html")
 
 
@@ -267,11 +291,15 @@ def find(query: str, limit: int = 5) -> list[dict]:
     carries the synonym; "CARASIL2" resolves to the same disease; a near-miss
     returns nothing rather than a neighbour. Several hits are the caller's problem.
     """
-    if not cache_enabled() or not (query or "").strip():
+    if not cache_enabled():
         return []
-    q = query.strip()
+    q = (query or "").strip()
+    # A single character is not a query: it made the LIKE scan all 216k alias rows for
+    # every anonymous request, and `%` matched everything.
+    if len(q) < 2:
+        return []
     key = normalize_name(q)
-    like = "%" + q.lower() + "%"
+    like = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     db = _index_db()
     sql_alias = """
         WITH hits(type, slug, rank) AS (
@@ -279,7 +307,7 @@ def find(query: str, limit: int = 5) -> list[dict]:
             UNION ALL
             SELECT type, slug, 3 FROM alias WHERE key = ?
             UNION ALL
-            SELECT type, slug, 1 FROM entity WHERE lower(title) LIKE ?
+            SELECT type, slug, 1 FROM entity WHERE lower(title) LIKE ? ESCAPE '\\'
         )
         SELECT e.type, e.slug, e.title,
                (SELECT a.name FROM alias a
@@ -292,7 +320,7 @@ def find(query: str, limit: int = 5) -> list[dict]:
     sql_plain = """
         SELECT type, slug, title, NULL AS name, canonical, bytes,
                CASE WHEN lower(slug) = lower(?) THEN 3 ELSE 1 END AS rank
-        FROM entity WHERE lower(slug) = lower(?) OR lower(title) LIKE ?
+        FROM entity WHERE lower(slug) = lower(?) OR lower(title) LIKE ? ESCAPE '\\'
         ORDER BY rank DESC, (type = 'gene') DESC, length(slug), slug LIMIT ?"""
     try:
         rows = db.execute(sql_alias, (q, key, like, max(1, limit))).fetchall()
@@ -303,6 +331,13 @@ def find(query: str, limit: int = 5) -> list[dict]:
              "name": r[3] or r[1], "canonical": r[4], "bytes": r[5]} for r in rows]
 
 
+def _touch(key: str) -> None:
+    """Mark a key as recently used (a plain dict in tests has no ordering)."""
+    move = getattr(_lru, "move_to_end", None)
+    if move:
+        move(key)
+
+
 def entity(etype: str, slug: str) -> dict | None:
     """One entity record, from the LRU or its pickle."""
     global _lru_bytes
@@ -310,6 +345,7 @@ def entity(etype: str, slug: str) -> dict | None:
     with _lock:
         rec = _lru.get(key)
         if rec is not None:
+            _touch(key)
             return rec
     row = row_for(etype, slug)
     if row is None:
@@ -320,19 +356,39 @@ def entity(etype: str, slug: str) -> dict | None:
             rec = pickle.load(f)
     except Exception:
         return None
-    size = len(rec.get("body_html") or "")
+    # Both halves of the record are held in memory; counting only body_html
+    # under-reported real usage by ~1.7x.
+    size = len(rec.get("body_html") or "") + len(rec.get("body_md") or "")
     with _lock:
-        if _lru_bytes + size > CACHE_MB * 1024 * 1024:
-            _lru.clear()
-            _lru_bytes = 0
+        budget = CACHE_MB * 1024 * 1024
+        while _lru and _lru_bytes + size > budget:
+            _old, _old_rec = _lru.popitem(last=False)
+            _lru_bytes -= (len(_old_rec.get("body_html") or "")
+                           + len(_old_rec.get("body_md") or ""))
         _lru[key] = rec
+        _touch(key)
         _lru_bytes += size
     return rec
 
 
-def excerpt(rec, limit=180):
-    """First sentence-ish of the entity text, for the meta description."""
-    text = re.sub(r"<[^>]+>", " ", rec.get("body_html") or "")
+def excerpt(rec, limit=200):
+    """The meta description.
+
+    Prefer the description the static build wrote into <head> (stored in the record).
+    Falling back to the body must start at the first paragraph: the fragment opens with
+    the feedback link, breadcrumb and header, which previously produced a description
+    like "Send feedback Atlas / Gene / BRCA1 ... On this page Summary".
+    """
+    desc = (rec.get("description") or "").strip()
+    if desc:
+        return desc if len(desc) <= limit else desc[:limit].rsplit(" ", 1)[0] + "…"
+    body = rec.get("body_html") or ""
+    m = re.search(r"<div class=[\"']?entity-body[\"']?[^>]*>(.*)", body, re.S)
+    body = m.group(1) if m else body
+    m = re.search(r"<p\b[^>]*>(.*?)</p>", body, re.S)
+    if m:
+        body = m.group(1)
+    text = re.sub(r"<[^>]+>", " ", body)
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return rec.get("title") or ""
@@ -341,16 +397,54 @@ def excerpt(rec, limit=180):
     return text[:limit].rsplit(" ", 1)[0] + "…"
 
 
-def rewrite_links(html: str, base: str) -> str:
-    """Point the fragment's internal links through `base` (empty in production).
+_SITE_ROOTS = ("atlas/", "sitemap", "genes", "gene/", "set", "sv", "about", "method",
+               "static/")
+_MD_ROOTS = tuple("/" + r for r in _SITE_ROOTS)
 
-    The stored fragment carries absolute `/atlas/...` links because it came from a
-    site served at the root. Behind the dev proxy the app lives under `/variant`, so
-    those links must keep the prefix or they leave the deployment.
+
+def rewrite_links(text: str, base: str) -> str:
+    """Point the corpus's internal links through `base` (empty in production).
+
+    The stored fragments, markdown twins and wrapped pages carry absolute paths
+    (`/atlas/...`, and a few site paths such as `/sitemap.xml`) because they came from
+    a site served at the root. Behind the dev proxy the app lives under `/variant`, so
+    those links must keep the prefix or they leave the deployment. Only known site
+    roots are rewritten: a blanket rule would double-prefix links that already carry
+    `/variant/`.
     """
     if not base:
-        return html
-    return re.sub(r"(href|src)=([\"\']?)/atlas/", lambda m: f"{m.group(1)}={m.group(2)}{base}/atlas/", html)
+        return text
+    text = re.sub(r"(href|src)=([\"\']?)/atlas/",
+                  lambda m: f"{m.group(1)}={m.group(2)}{base}/atlas/", text)
+
+    def _root(m):
+        path = m.group(3)
+        if not path.startswith(_SITE_ROOTS):
+            return m.group(0)
+        return f"{m.group(1)}={m.group(2)}{base}/{path}"
+
+    text = re.sub(r"(href|action)=([\"\']?)/([^\"\'\s>]*)", _root, text)
+
+    def _md(m):
+        path = m.group(1)
+        return f"]({base}{path})" if path.startswith(_MD_ROOTS) else m.group(0)
+
+    return re.sub(r"\]\((/[^)\s]+)\)", _md, text)
+
+
+def built_at():
+    """The corpus build date, from the release block or the index itself."""
+    desc = RELEASE or {}
+    if desc.get("built_at"):
+        return str(desc["built_at"])[:10]
+    if not cache_enabled():
+        return ""
+    try:
+        row = _index_db().execute(
+            "SELECT value FROM meta WHERE key='built_at'").fetchone()
+        return (row[0] or "")[:10] if row else ""
+    except Exception:
+        return ""
 
 
 _MAIN = re.compile(r"<main\b[^>]*>.*?</main>", re.S | re.I)
@@ -376,11 +470,15 @@ def section(rel: str) -> dict | None:
     m = _MAIN.search(html)
     if not m:
         return None
+    # The shell already renders a <main id="main-content">; nesting the page's own one
+    # inside it duplicates the landmark and the id.
+    inner = re.sub(r"^<main\b[^>]*>", "", m.group(0), count=1, flags=re.I)
+    inner = re.sub(r"</main>\s*$", "", inner, flags=re.I)
     title = (_TITLE.search(html).group(1) if _TITLE.search(html) else rel)
     title = title.split(" · ")[0].strip()
     desc = _DESC.search(html)
     canon = _CANON.search(html)
-    return {"html": m.group(0), "title": title,
+    return {"html": inner, "title": title,
             "description": desc.group(1) if desc else title,
             "canonical": canon.group(1) if canon else None}
 
@@ -393,5 +491,11 @@ def read(rel: str):
     path = ROOT / rel
     if not path.is_file():
         return None
-    ctype = _MD.get(path.suffix.lower()) or "text/html; charset=utf-8"
+    # Serve the file as what it is. Returning text/html for everything made the
+    # preprint's main.css and its SVG figures unusable behind `X-Content-Type-Options:
+    # nosniff`, and routed the 13 MB manifest.json through the HTML ETag middleware.
+    ctype = _MD.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0] \
+        or "application/octet-stream"
+    if ctype.startswith("text/") or ctype in ("application/json", "image/svg+xml"):
+        ctype += "; charset=utf-8" if ctype.startswith("text/") else ""
     return path.read_bytes(), ctype, etag_for(path)

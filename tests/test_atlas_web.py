@@ -150,7 +150,9 @@ def test_rewrite_prefixes_only_internal_atlas_links():
 def test_excerpt_strips_markup():
     rec = {"body_html": "<h2>Summary</h2><p>BRCA1 is a <b>tumour</b> suppressor.</p>",
            "title": "t"}
-    assert ATW.excerpt(rec) == "Summary BRCA1 is a tumour suppressor."
+    # The first paragraph, not the heading: a description that begins with "Summary"
+    # is what search results used to show.
+    assert ATW.excerpt(rec) == "BRCA1 is a tumour suppressor."
 
 
 def test_entity_page_carries_the_atlas_enhancement_script():
@@ -196,3 +198,52 @@ def test_the_atlas_landing_is_an_app_browse_page(site, monkeypatch):
     assert "29,336" in r.text and "18,596" in r.text and "6,419" in r.text
     assert 'href="/atlas/gene/"' in r.text
     assert 'class="site-nav-link active"' not in r.text   # browse is not a nav item
+
+
+# ── review fixes ──────────────────────────────────────────────────────────────
+def test_section_page_does_not_nest_a_second_main(site, tmp_path):
+    page = tmp_path / "atlas" / "gene" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text("<html><body><main id=main-content><h1>Genes</h1></main></body></html>")
+    r = site.get("/atlas/gene/")
+    assert r.text.count("<main") == 1
+    assert r.text.count('id="main-content"') == 1
+
+
+def test_index_html_redirects_to_the_directory_not_to_index_html_slash(site):
+    r = site.get("/atlas/gene/BRCA1/index.html", follow_redirects=False)
+    assert r.status_code == 301
+    assert r.headers["location"].endswith("/atlas/gene/BRCA1/")
+
+
+def test_asset_files_are_typed_by_extension(site, tmp_path):
+    (tmp_path / "atlas" / "gene" / "main.css").write_text("body{color:red}")
+    (tmp_path / "atlas" / "gene" / "fig.svg").write_text("<svg/>")
+    assert site.get("/atlas/gene/main.css").headers["content-type"].startswith("text/css")
+    assert site.get("/atlas/gene/fig.svg").headers["content-type"].startswith("image/svg+xml")
+
+
+def test_excerpt_does_not_start_with_the_page_furniture():
+    rec = {"body_html": '<article class=entity-page><a class=atlas-feedback>Send feedback</a>'
+                        '<p class=breadcrumb>Atlas / Gene / BRCA1</p>'
+                        '<header class=entity-header><h1>BRCA1</h1></header>'
+                        '<div class=entity-body><h2 id=summary>Summary</h2>'
+                        '<p>BRCA1 is a tumour suppressor.</p></div></article>',
+           "title": "BRCA1"}
+    assert ATW.excerpt(rec) == "BRCA1 is a tumour suppressor."
+    # A stored build description wins, because it is the curated one.
+    assert ATW.excerpt({**rec, "description": "Curated."}) == "Curated."
+
+
+def test_rewrite_links_covers_root_paths_and_markdown():
+    html = ('<a href=/atlas/gene/TP53/>t</a> <a href=/sitemap.xml>s</a> '
+            '<a href=https://x/y>x</a> <a href=#s>h</a>')
+    out = ATW.rewrite_links(html, "/variant")
+    assert "href=/variant/atlas/gene/TP53/" in out
+    assert "href=/variant/sitemap.xml" in out        # type indexes link to it
+    assert "https://x/y" in out and "href=#s" in out  # external and anchors untouched
+    md = "see [TP53](/atlas/gene/TP53/) and [x](https://e/x) and [a](#s)"
+    out = ATW.rewrite_links(md, "/variant")
+    assert "](/variant/atlas/gene/TP53/)" in out
+    assert "](https://e/x)" in out and "](#s)" in out
+    assert ATW.rewrite_links(html, "") == html

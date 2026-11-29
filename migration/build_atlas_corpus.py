@@ -44,6 +44,7 @@ _ART_CLOSE = "</article>"
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S | re.I)
 _CANON = re.compile(r'<link[^>]*rel=["\']?canonical["\']?[^>]*href=["\']?([^"\'\s>]+)', re.I)
 _CANON2 = re.compile(r'<link[^>]*href=["\']?([^"\'\s>]+)["\']?[^>]*rel=["\']?canonical', re.I)
+_DESC = re.compile(r'<meta[^>]*name=["\']?description["\']?[^>]*content=["\']([^"\']*)', re.I)
 _H2 = re.compile(r"<h2\b[^>]*\bid=[\"']?([^\"'\s>]+)[\"']?[^>]*>(.*?)</h2>", re.S | re.I)
 
 SCHEMA = """
@@ -119,9 +120,14 @@ def entity(html_path, md_path, etype, slug):
     body_md = ""
     if md_path and os.path.isfile(md_path):
         body_md = open(md_path, encoding="utf-8", errors="replace").read()
+    dm = _DESC.search(html)
     return {
         "schema": "sugi-atlas-entity/1",
         "type": etype, "slug": slug, "title": title, "canonical": canon,
+        # The description the static build wrote into <head>. Without it the meta
+        # description had to be guessed from the body, and every page opened with the
+        # feedback link and breadcrumb.
+        "description": _text(dm.group(1)) if dm else None,
         "body_html": frag, "body_md": body_md, "sections": sections(frag),
         "frag_sha": hashlib.sha256(frag.encode()).hexdigest(),
         "md_sha": hashlib.sha256(body_md.encode()).hexdigest() if body_md else None,
@@ -157,13 +163,17 @@ def build(html_root, out, index, apply, limit=0, shard=None):
         jobs = [j for i, j in enumerate(jobs) if i % n == k]
     if limit:
         jobs = jobs[:limit]
-    conn = sqlite3.connect(index) if apply else None
     full = apply and not limit and not shard
+    # A full build goes to a side file and is swapped in at the end. The old code
+    # deleted the rows first and committed, so a crash on the first entity left an
+    # EMPTY index behind -- every page a 404 -- with the pickles still on disk. The
+    # side file means a failed build changes nothing and readers keep the old index.
+    build_path = f"{index}.building" if full else index
+    conn = sqlite3.connect(build_path) if apply else None
     if conn:
         conn.executescript(SCHEMA)
-        if full:
-            # A full build replaces the corpus; stale rows from an older tree would
-            # otherwise stay resolvable after their page disappears.
+        if full and os.path.exists(build_path):
+            # Fresh side file each run: no stale rows from an older tree.
             conn.execute("DELETE FROM entity")
             conn.execute("DELETE FROM alias")
         conn.commit()
@@ -216,6 +226,8 @@ def build(html_root, out, index, apply, limit=0, shard=None):
                      (time.strftime("%Y-%m-%dT%H:%M:%S"),))
         conn.commit()
         conn.close()
+        if full and os.path.exists(build_path):
+            os.replace(build_path, index)
     print(f"{'APPLY' if apply else 'DRY RUN'} -- {done:,} entities scanned · "
           f"{written:,} written · {skipped} without a fragment · {time.time()-t0:.0f}s")
     return 0

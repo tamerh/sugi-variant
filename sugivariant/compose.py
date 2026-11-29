@@ -73,7 +73,7 @@ def gene_block(gene: str, base: str = "") -> dict | None:
     None is not an error: a gene can exist in the variant corpus and not in Atlas
     (different HGNC snapshots), and then the page is simply the variant hub.
     """
-    if not (ATW.enabled() and ATW.cache_enabled()):
+    if not ATW.servable():
         return None
     if not ATW.has_entity("gene", gene):
         return None
@@ -85,5 +85,5 @@ def gene_block(gene: str, base: str = "") -> dict | None:
         "md": demote_markdown(rec.get("body_md") or ""),
         "slug": gene,
         "title": rec.get("title"),
-        "built": (rec.get("canonical") or ""),
+        "built": ATW.built_at(),
     }
