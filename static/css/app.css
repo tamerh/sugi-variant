@@ -833,11 +833,13 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
   .preprint-duo.is-side { grid-template-columns: 1fr; }
 }
 
-/* ── /atlas/ browse index + wrapped Atlas section pages ──────────────────────── */
+/* ── /atlas/ browse index + wrapped Atlas section pages ────────────────────────
+   The wrapper class must NOT be .atlas-section: that is the class the enhancement
+   script puts on every collapsible <details>, and a min-height here made every closed
+   section 40vh tall -- a page of headers with blank gaps between them. */
 .atlas-browse { padding-top: 2rem; }
 .atlas-browse .hero-entries { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: none; }
 @media (max-width: 900px) { .atlas-browse .hero-entries { grid-template-columns: 1fr; } }
-.atlas-section { min-height: 40vh; }
 
 /* ── About = description + method (one page) ─────────────────────────────────── */
 .about-method { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
