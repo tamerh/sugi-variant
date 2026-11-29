@@ -681,7 +681,7 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  margin: 1.6rem 0 .4rem;
+  margin: 1.6rem auto .4rem;
   max-width: 760px;
 }
 .hero-entry {
