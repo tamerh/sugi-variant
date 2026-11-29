@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ term }} — search{% endblock %}
-{% block description %}Search results for {{ term }} in Sugi Variant.{% endblock %}
+{% block description %}Search results for {{ term }} in Sugi Atlas.{% endblock %}
 {% block content %}
 <div class="container">
   <section class="hero hero-tight">
-    <p class="hero-eyebrow">Sugi Variant · search</p>
+    <p class="hero-eyebrow">Sugi Atlas · search</p>
     <h1 class="hero-title">
       {% if hits %}{{ hits|length }} match{{ 'es' if hits|length != 1 }} for “{{ term }}”
+      {% elif entities %}{{ entities|length }} page{{ 's' if entities|length != 1 }} for “{{ term }}”
       {% else %}No page for “{{ term }}”{% endif %}
     </h1>
     <p class="hero-lead">
@@ -14,6 +15,8 @@
         <code>{{ term }}</code> is position-level and maps to several ClinVar variations — pick the one you mean.
       {% elif hits %}
         More than one variant matches — pick the exact change.
+      {% elif entities %}
+        No variant page for “{{ term }}”. These pages describe the gene, disease or drug itself.
       {% elif kind == 'rsid' %}
         <code>{{ term }}</code> resolves in dbSNP, but has no ClinVar germline record we build a page for. That is not a statement about its pathogenicity.
       {% elif kind == 'coordinate' %}
@@ -23,10 +26,25 @@
       {% elif kind == 'unparsed' %}
         Couldn’t read that as a variant. Try <code>GENE change</code> (e.g. <code>PTEN R130Q</code>), an HGVS form (<code>PTEN c.389G&gt;A</code>), or an rsID (<code>rs121909229</code>).
       {% else %}
-        Nothing matched. Try <code>GENE change</code> (e.g. <code>PTEN R130Q</code>) or an rsID.
+        Nothing matched. Try <code>GENE change</code> (e.g. <code>PTEN R130Q</code>), an rsID, or a gene, disease or drug name.
       {% endif %}
     </p>
   </section>
+
+  {% for grp in entity_groups %}
+  <section class="entity-main">
+    <h2 class="section-title">{{ grp.label }} <span class="dz-count">{{ grp.rows|length }}</span></h2>
+    <ul class="dz-list">
+      {% for e in grp.rows %}
+      <li class="dz-row">
+        <a class="dz-row-link" href="{{ atlas_base }}/atlas/{{ e.type }}/{{ e.slug }}/">
+          <span class="dz-row-name">{{ e.name }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
 
   {% if hits %}
   <section class="entity-main">

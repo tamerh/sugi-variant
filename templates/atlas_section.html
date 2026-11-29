@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{#
+  A site-level Atlas page (type index, about, sources) inside the app shell.
+
+  Only the page's `<main>` is kept; its own header/nav/footer were the old static site,
+  which is exactly what the app shell replaces. The Atlas stylesheet is loaded because
+  the fragment's classes come from it.
+#}
+{% block title %}{{ title }}{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+{% block head %}
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  <link rel="stylesheet" href="{{ base }}/static/css/atlas-site.css?v={{ css_v() }}">
+{% endblock %}
+{% block content %}
+<div class="atlas-page-body">{{ body|safe }}</div>
+{% endblock %}

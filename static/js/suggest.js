@@ -1,12 +1,10 @@
-/* Sugi Variant — search autocomplete. Attaches to every search box; queries
-   /suggest.json (genes on a single token, variants on GENE + partial change).
+/* Sugi Atlas — search autocomplete. Attaches to every search box; queries
+   /suggest.json (variants on GENE + partial change; genes, diseases and drugs
+   by name or synonym).
 
-   Interaction model:
-     • Enter (no suggestion highlighted) → submit the box: resolves 1 item to
-       its variant page, or a comma-separated list to a /set page.
-     • Pick a VARIANT suggestion (click / Enter on highlight) → adds it to the box
-       as a comma-separated token so you can keep building a set, then Enter to go.
-     • Pick a GENE suggestion → navigates straight to the gene hub. */
+   Interaction model: a suggestion is a link. Click a row, or press Enter on the
+   highlighted row, and it opens. Enter with nothing highlighted submits the box,
+   which resolves one item to its page or a comma-separated list to a /set page. */
 (function () {
   var BASE = window.BASE || "";
   var box = document.createElement("div");
@@ -16,6 +14,7 @@
   document.body.appendChild(box);
 
   var items = [], sel = -1, curInput = null, timer = null;
+
 
   function hide() { box.style.display = "none"; sel = -1; items = []; }
   function esc(s) {
@@ -43,27 +42,20 @@
     el.style.height = "auto";
     el.style.height = el.scrollHeight + "px";
   }
-  function tokens(input) { return input.value.split(","); }
   function currentToken(input) {
-    var t = tokens(input);
+    var t = input.value.split(",");
     return t[t.length - 1].trim();
   }
   function render() {
     if (!items.length) { hide(); return; }
-    // Row is a <div> (not a link) so it carries no underline and can hold two
-    // independent action buttons. Variants → Add (to the set) + Open; genes → Open.
+    // The row is the link: click it, or press Enter on it, and it opens. There is no
+    // second action -- the set builder lives on the variant index page.
     box.innerHTML = items.map(function (it, i) {
-      var isGene = it.kind === "gene";
-      var cls = "ac-item" + (i === sel ? " ac-sel" : "") + (isGene ? "" : " ac-add");
-      var acts = isGene
-        ? '<span class="ac-act ac-act-open" data-act="open">Open</span>'
-        : '<span class="ac-act ac-act-add" data-act="add">Add</span>' +
-          '<span class="ac-act ac-act-open" data-act="open">Open</span>';
-      return '<div class="' + cls + '" role="option" data-i="' + i + '">' +
-        '<span class="ac-kind ac-' + it.kind + '">' + it.kind + "</span>" +
+      var cls = "ac-item" + (i === sel ? " ac-sel" : "");
+      return '<div class="' + cls + '" role="option" tabindex="-1" data-i="' + i + '">' +
+        '<span class="ac-kind ac-' + it.kind + '">' + esc(it.badge || it.kind) + "</span>" +
         '<span class="ac-label">' + esc(it.label) + "</span>" +
-        (it.sub ? '<span class="ac-sub">' + esc(it.sub) + "</span>" : "") +
-        '<span class="ac-acts">' + acts + "</span></div>";
+        (it.sub ? '<span class="ac-sub">' + esc(it.sub) + "</span>" : "") + "</div>";
     }).join("");
     box.style.display = "block";
   }
@@ -81,27 +73,7 @@
     var it = items[i];
     if (it) window.location.href = BASE + "/" + it.url;
   }
-  function add(input, i) {                      // append a variant token to build a set
-    var it = items[i];
-    if (!it) return;
-    var t = tokens(input).map(function (s) { return s.trim(); });
-    t.pop();                                    // drop the partial being typed
-    t = t.filter(Boolean);
-    t.push(it.label);
-    input.value = t.join(", ") + ", ";
-    autogrow(input);
-    hide();
-    input.focus();
-    position(input);
-  }
-  // The row's default action (keyboard Enter / clicking the row body): genes open,
-  // variants add. An explicit Open button always navigates.
-  function pick(input, i, act) {
-    var it = items[i];
-    if (!it) return;
-    if (act === "open" || it.kind === "gene") { open(i); return; }
-    add(input, i);
-  }
+  function pick(i) { open(i); }
   function onInput(e) {
     curInput = e.target; autogrow(curInput); position(curInput);
     clearTimeout(timer);
@@ -112,7 +84,7 @@
     if (e.key === "ArrowDown") { if (!open) return; e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); render(); }
     else if (e.key === "ArrowUp") { if (!open) return; e.preventDefault(); sel = Math.max(sel - 1, -1); render(); }
     else if (e.key === "Enter") {
-      if (open && sel >= 0) { e.preventDefault(); pick(e.target, sel); }  // add / open the highlighted item
+      if (open && sel >= 0) { e.preventDefault(); pick(sel); }
       else if (e.target.tagName === "TEXTAREA") {                         // submit instead of a newline
         e.preventDefault();
         var f = e.target.form;
@@ -132,10 +104,9 @@
   box.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep input focus on click
   box.addEventListener("click", function (e) {
     var row = e.target.closest(".ac-item");
-    if (!row || !curInput) return;
+    if (!row) return;
     e.preventDefault();
-    var btn = e.target.closest(".ac-act");                 // clicked a specific button?
-    pick(curInput, +row.getAttribute("data-i"), btn && btn.getAttribute("data-act"));
+    pick(+row.getAttribute("data-i"));
   });
   window.addEventListener("resize", function () { if (curInput) position(curInput); });
   window.addEventListener("scroll", function () { if (curInput && box.style.display !== "none") position(curInput); }, true);

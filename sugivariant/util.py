@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 from sugibiobtree import API
 
-GENERATED_BY = "Sugi Variant"
+GENERATED_BY = "Sugi Atlas"
 _VERSION = "sugi-variant-0.1"
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 

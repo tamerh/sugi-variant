@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container container-narrow">
   <section class="entity-main" style="text-align:center;padding:clamp(2rem,6vw,4rem) 1rem">
-    <p class="hero-eyebrow" style="justify-content:center">Sugi Variant · {{ code }}</p>
+    <p class="hero-eyebrow" style="justify-content:center">Sugi Atlas · {{ code }}</p>
     <h1 class="hero-title" style="text-wrap:balance">
       {% if code == 404 %}That page isn’t here{% else %}Something went wrong{% endif %}
     </h1>
@@ -11,7 +11,7 @@
       {% if code == 404 %}
         {% if gene is defined and gene %}
           {{ detail }} It’s a valid gene — there just aren’t any ClinVar germline variants for it in
-          Sugi Variant’s corpus.
+          Sugi Atlas’s corpus.
         {% else %}
           {{ detail or "No page at that address." }} It may be a typo, or a variant/gene we don’t build.
           Search for a variant, gene, or rsID:
@@ -30,9 +30,9 @@
     {% if code == 404 %}
     <form class="hero-search-box" action="{{ base }}/" method="get" role="search"
           style="max-width:32rem;margin:1.4rem auto 0">
-      <span class="search-icon-large" aria-hidden="true">⌕</span>
+      <span class="search-icon-large" aria-hidden="true"><svg viewBox="0 0 20 20" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.6"/><path d="M12.9 12.9l4.2 4.2"/></svg></span>
       <input name="q" type="search" placeholder="e.g. PTEN R130Q · rs121909229 · BRCA2"
-             autocomplete="off" aria-label="Search Sugi Variant" enterkeyhint="search">
+             autocomplete="off" aria-label="Search Sugi Atlas" enterkeyhint="search">
     </form>
     <div class="hero-chips" style="justify-content:center;margin-top:1.2rem">
       <a class="hero-chip hero-chip-target" href="{{ base }}/genes">Browse genes</a>

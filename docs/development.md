@@ -42,4 +42,4 @@ from the `sugi-biobtree` repository.
 - `app.py` — the FastAPI app (routes, caching, identifier resolution).
 - `sugivariant/` — the science package (collect / enrich / render / index / slug).
 - `templates/`, `static/` — Jinja views and assets.
-- `static/preprint/` — the built preprint, served at `/method`.
+- `static/preprint/` — the built preprints, served on `/about#method` (`/method` 301s there).
