@@ -284,6 +284,22 @@ def normalize_name(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
 
 
+def canonical_slug(symbol: str, etype: str = "gene") -> str | None:
+    """The corpus's own casing of a symbol (C6orf89, not C6ORF89).
+
+    HGNC symbols are mixed case and the HGNC lookup is case-insensitive, so a request
+    for /gene/C6orf89 works but the symbol we keep is the uppercased one -- and the
+    Atlas page it links to is /atlas/gene/C6orf89/ (case-sensitive slug). Ask the index
+    for the slug it actually stores.
+    """
+    if not cache_enabled() or not symbol:
+        return None
+    row = _index_db().execute(
+        "SELECT slug FROM entity WHERE type=? AND lower(slug)=lower(?) LIMIT 1",
+        (etype, symbol)).fetchone()
+    return row[0] if row else None
+
+
 def find(query: str, limit: int = 5) -> list[dict]:
     """Entities matching a free-text query: exact name/synonym first, then title.
 

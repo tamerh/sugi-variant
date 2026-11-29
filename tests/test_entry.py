@@ -158,3 +158,18 @@ def test_gene_without_variants_is_a_404_not_a_500(monkeypatch):
     md = client.get("/gene/C6orf89.md")
     assert md.status_code == 404
     assert "No variant pages" in md.text
+
+
+def test_no_variants_page_keeps_the_corpus_casing(monkeypatch):
+    """The Atlas slug is case-sensitive (C6orf89); an uppercased symbol would link to a
+    404 on the Atlas side. The page must show and link the casing the corpus stores."""
+    import sugivariant.build as B
+
+    monkeypatch.setattr(A, "_index", lambda: None)
+    monkeypatch.setattr(A, "_records", lambda g: [])
+    monkeypatch.setattr(B, "_hgnc_id", lambda g: "HGNC:21114")
+    monkeypatch.setattr(A.ATW, "canonical_slug", lambda sym: "C6orf89")
+    r = TestClient(A.app).get("/gene/C6orf89")
+    assert r.status_code == 404
+    assert "C6orf89" in r.text and "C6ORF89" not in r.text
+    assert "/atlas/gene/C6orf89/" in r.text

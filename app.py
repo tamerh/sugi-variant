@@ -1771,8 +1771,11 @@ def _gene_hub_context(gene: str):
             except Exception:
                 real_gene = False
             if real_gene:
+                # Keep the corpus's casing (C6orf89, not C6ORF89): the Atlas page and
+                # its slug are case-sensitive, and an uppercased symbol 404s there.
+                sym = ATW.canonical_slug(g) or g
                 return HTMLResponse(_render("error.html", code=404,
-                                            detail=f"No variant page for “{g}”.", gene=g),
+                                            detail=f"No variant page for “{sym}”.", gene=sym),
                                     status_code=404)
             raise StarletteHTTPException(404, f"No variants built for “{g}”.")
         for x in recs:
