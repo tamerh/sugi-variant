@@ -55,20 +55,21 @@
   }
   function render() {
     if (!items.length) { hide(); return; }
-    // Row is a <div> (not a link) so it carries no underline and can hold two
-    // independent action buttons. Variants → Add (to the set) + Open; genes → Open.
+    // The row itself is the link: click it (or press Enter on it) and it opens. A
+    // variant row also carries one button, Add, because picking a variant can mean
+    // "put it in the set I am building" instead of "leave this page". The old second
+    // button (Open) only repeated what the row already did.
     box.innerHTML = items.map(function (it, i) {
-      var isGene = isOpenOnly(it);
-      var cls = "ac-item" + (i === sel ? " ac-sel" : "") + (isGene ? "" : " ac-add");
-      var acts = isGene
-        ? '<span class="ac-act ac-act-open" data-act="open">Open</span>'
-        : '<span class="ac-act ac-act-add" data-act="add">Add</span>' +
-          '<span class="ac-act ac-act-open" data-act="open">Open</span>';
-      return '<div class="' + cls + '" role="option" data-i="' + i + '">' +
+      var canAdd = !isOpenOnly(it);
+      var cls = "ac-item" + (i === sel ? " ac-sel" : "") + (canAdd ? " ac-add" : "");
+      var acts = canAdd
+        ? '<span class="ac-act ac-act-add" data-act="add">Add</span>'
+        : "";
+      return '<div class="' + cls + '" role="option" tabindex="-1" data-i="' + i + '">' +
         '<span class="ac-kind ac-' + it.kind + '">' + esc(it.badge || it.kind) + "</span>" +
         '<span class="ac-label">' + esc(it.label) + "</span>" +
         (it.sub ? '<span class="ac-sub">' + esc(it.sub) + "</span>" : "") +
-        '<span class="ac-acts">' + acts + "</span></div>";
+        (acts ? '<span class="ac-acts">' + acts + "</span>" : "") + "</div>";
     }).join("");
     box.style.display = "block";
   }
@@ -99,13 +100,13 @@
     input.focus();
     position(input);
   }
-  // The row's default action (keyboard Enter / clicking the row body): genes open,
-  // variants add. An explicit Open button always navigates.
+  // Clicking a row (or Enter on it) opens it; only the Add button adds. Shift+Enter
+  // is the keyboard version of Add, so a set can still be built without the mouse.
   function pick(input, i, act) {
     var it = items[i];
     if (!it) return;
-    if (act === "open" || isOpenOnly(it)) { open(i); return; }
-    add(input, i);
+    if (act === "add" && !isOpenOnly(it)) { add(input, i); return; }
+    open(i);
   }
   function onInput(e) {
     curInput = e.target; autogrow(curInput); position(curInput);
@@ -117,7 +118,10 @@
     if (e.key === "ArrowDown") { if (!open) return; e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); render(); }
     else if (e.key === "ArrowUp") { if (!open) return; e.preventDefault(); sel = Math.max(sel - 1, -1); render(); }
     else if (e.key === "Enter") {
-      if (open && sel >= 0) { e.preventDefault(); pick(e.target, sel); }  // add / open the highlighted item
+      if (open && sel >= 0) {
+        e.preventDefault();
+        pick(e.target, sel, e.shiftKey ? "add" : undefined);   // Shift+Enter adds
+      }
       else if (e.target.tagName === "TEXTAREA") {                         // submit instead of a newline
         e.preventDefault();
         var f = e.target.form;

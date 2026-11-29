@@ -859,3 +859,7 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 /* "Compare a set" lives on the variant-gene index, not in the header menu. */
 .genes-set-cta { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem .9rem; margin: .9rem 0 0; }
 .genes-set-hint { font-size: .86rem; color: var(--muted); }
+
+/* A suggestion row is the link; only a variant row carries the separate Add button. */
+.ac-item { cursor: pointer; }
+.ac-act-open { display: none; }
