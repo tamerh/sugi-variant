@@ -1,8 +1,7 @@
-"""The About and Method pages after the rename.
+"""The About page: a short description, then the method.
 
-Both described a second site ("Sugi Atlas is the per-variant companion to Sugi Atlas",
-after the rename) or only the variant corpus. They now describe one product with two
-corpora, and Method names the preprint it shows and says how it relates to Atlas.
+They used to be two pages telling overlapping stories (and About carried a sources table
+that every page already has). One page now; /method is a 301 into its anchor.
 """
 from __future__ import annotations
 
@@ -11,50 +10,44 @@ from starlette.testclient import TestClient
 import app as A
 
 
-def _get(path):
-    return TestClient(A.app).get(path).text
+def _get(path, **kw):
+    return TestClient(A.app).get(path, **kw)
 
 
-def test_about_describes_both_corpora():
-    html = _get("/about")
+def test_about_describes_both_kinds_of_page():
+    html = _get("/about").text
     assert "About Sugi Atlas" in html
-    assert "variant page" in html and "entity page" in html
-    assert "gene, disease or drug" in html
-    # The old self-reference (a companion to a site of the same name) is gone.
-    assert "companion to" not in html
-
-
-def test_about_keeps_the_two_rules_that_matter():
-    html = _get("/about")
-    assert "not generated" in html          # deterministic, no model text
+    assert "variant page" in html and "gene, disease or drug page" in html
+    assert "Deterministic, not generated" in html
     assert "does not compute a verdict" in html
 
 
-def test_method_shows_both_preprints():
-    html = _get("/method")
+def test_about_has_no_sources_table():
+    """Sources live on the pages themselves; the About table duplicated them."""
+    html = _get("/about").text
+    assert 'id="sources"' not in html
+    assert "This page pulls from" not in html
+
+
+def test_about_carries_the_method_and_both_preprints():
+    r = _get("/about")
+    html = r.text
+    assert 'id="method"' in html
     assert html.count('class="preprint-card"') == 2
     assert 'id="preprint-variant"' in html and 'id="preprint-atlas"' in html
-    assert "Sugi Variant: A Deterministic" in html
-    assert "Sugi Atlas: A Comprehensive" in html
-    # Each paper is reproduced with its own scoped typography.
     assert 'class="preprint-doc"' in html and 'class="atlas-preprint"' in html
-    assert "/static/preprint/atlas/main.css" in html
-    # The old "since publication, extra datasets ..." note is gone; the sentence that
-    # opened it must not come back. (The phrase "additional datasets" occurs inside the
-    # Atlas paper itself, which is a fixed artifact.)
-    assert "This is the Sugi Variant preprint" not in html
-    # The top message states the relationship briefly: same pipeline, combined, new
-    # preprint to follow. (Normalised: the template wraps the sentence.)
     text = " ".join(html.split())
     assert "same deterministic pipeline" in text
     assert "combined under Sugi Atlas" in text
     assert "new preprint covering the combined system will follow" in text
 
 
-def test_method_has_both_layouts():
-    """Side by side is the default (trial), stacked remains one link away; below
-    1100px CSS collapses it to one column."""
-    side = _get("/method")
-    assert 'class="preprint-duo is-side"' in side
-    stacked = _get("/method?layout=stacked")
-    assert 'class="preprint-duo is-stacked"' in stacked
+def test_method_redirects_into_the_about_anchor():
+    r = _get("/method", follow_redirects=False)
+    assert r.status_code == 301
+    assert r.headers["location"].endswith("/about#method")
+
+
+def test_both_layouts_exist():
+    assert 'class="preprint-duo is-side"' in _get("/about").text
+    assert 'class="preprint-duo is-stacked"' in _get("/about?layout=stacked").text

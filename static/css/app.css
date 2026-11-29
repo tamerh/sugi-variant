@@ -851,3 +851,7 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 .atlas-browse .hero-entries { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: none; }
 @media (max-width: 900px) { .atlas-browse .hero-entries { grid-template-columns: 1fr; } }
 .atlas-section { min-height: 40vh; }
+
+/* ── About = description + method (one page) ─────────────────────────────────── */
+.about-method { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+.about-method-title { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; margin: 0 0 .5rem; }

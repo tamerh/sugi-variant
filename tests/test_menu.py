@@ -19,8 +19,9 @@ def _home(variant, nav="home"):
 
 def test_flat_lists_every_link_and_has_no_dropdown():
     html = _home("flat")
-    for label in ("Variants", "Genes", "Diseases", "Drugs", "Sets", "Method", "About"):
+    for label in ("Variants", "Genes", "Diseases", "Drugs", "Sets", "About"):
         assert f">{label}</a>" in html, label
+    assert ">Method</a>" not in html          # Method is a section of About now
     assert "nav-dd" not in html
 
 

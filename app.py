@@ -86,7 +86,6 @@ NAV_ITEMS = [
     {"key": "atlas_disease", "label": "Diseases", "href": "/atlas/disease/", "group": "atlas"},
     {"key": "atlas_drug", "label": "Drugs", "href": "/atlas/drug/", "group": "atlas"},
     {"key": "set", "label": "Sets", "href": "/set", "group": "tool"},
-    {"key": "method", "label": "Method", "href": "/method", "group": "info"},
     {"key": "about", "label": "About", "href": "/about", "group": "info"},
 ]
 
@@ -1215,18 +1214,20 @@ def menu_preview():
 
 
 @app.get("/about", response_class=HTMLResponse)
-def about():
-    return _render("about.html", nav="about")
-
-
-@app.get("/method", response_class=HTMLResponse)
-def method(layout: str = ""):
+def about(layout: str = ""):
     # Trial: the two papers side by side (default) or stacked. The papers are fixed
     # artifacts with their own typography; at half width they are cramped, so this is
     # a look, not a settled decision.
     layout = "stacked" if (layout or "").strip().lower() == "stacked" else "side"
-    return _render("method.html", nav="method", preprint_body=PREPRINT_BODY,
+    return _render("about.html", nav="about", preprint_body=PREPRINT_BODY,
                    atlas_preprint_body=ATLAS_PREPRINT_BODY, layout=layout)
+
+
+@app.get("/method", include_in_schema=False)
+def method():
+    # About and Method were one story told twice; they are now one page. The URL is
+    # indexed and linked from the citation block, so it lands on the method section.
+    return RedirectResponse(f"{BASE}/about#method", status_code=301)
 
 
 # ── Atlas passthrough (Phase 1a) ────────────────────────────────────────────────

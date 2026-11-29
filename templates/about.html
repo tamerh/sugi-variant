@@ -1,45 +1,110 @@
 {% extends "base.html" %}
 {% block title %}About{% endblock %}
+{% block head %}
+{# The method section inlines both preprints, each with its own typography, scoped
+   (.preprint-doc / .atlas-preprint) so nothing leaks into the site chrome. Loaded
+   only on this page. #}
+<link rel="stylesheet" href="{{ base }}/static/preprint/main.css?v={{ css_v() }}">
+<link rel="stylesheet" href="{{ base }}/static/preprint/atlas/main.css?v={{ css_v() }}">
+<style>
+  .preprint-doc, .atlas-preprint { max-width: 68em; }
+  /* upstream make4ht lays the bibliography out with grid-auto-flow:column, which misaligns the
+     [N] numbers. Use a plain float hanging-indent (3.6em clears the two-digit [10]-[19]). */
+  .preprint-doc .thebibliography dl { display: block; }
+  .preprint-doc .thebibliography dt { float: left; clear: left; margin: 0; }
+  .preprint-doc .thebibliography dd { margin: 0 0 0.55em 3.6em; }
+  .preprint-doc .thebibliography dd p { margin: 0; }
+</style>
+{% endblock %}
 {% block content %}
-<div class="prose-page container">
-  <header class="prose-header">
+<article class="prose-page">
+  <div class="container container-wide">
     <nav class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a> <span>›</span> about</nav>
-    <h1 class="prose-title">About Sugi Atlas</h1>
-    <p class="prose-tagline">One deterministic, cited reference for human variants, genes, diseases and drugs — open and free.</p>
-  </header>
-  <div class="prose-body">
-    <p>Sugi Atlas is two corpora from one pipeline. A <strong>variant page</strong> covers one germline
-      human variant, anchored on <a href="https://www.ncbi.nlm.nih.gov/clinvar/">ClinVar</a>: its clinical
-      classification and condition, population frequency and gene constraint
-      (<a href="https://gnomad.broadinstitute.org/">gnomAD&nbsp;v4.1</a>), calibrated predictors
-      (AlphaMissense, REVEL, conservation, SpliceAI) and, where a
-      <a href="https://clinicalgenome.org/">ClinGen</a> expert panel has curated it, the applied ACMG criteria,
-      verbatim. An <strong>entity page</strong> covers a gene, disease or drug: function, structure, pathways,
-      constraint, targets, indications and the links between them. Both are mined deterministically from the
-      <a href="https://biobtree.org">BioBTree</a> knowledge graph, and every fact carries its source and dataset
-      build date.</p>
+    <header class="prose-header">
+      <h1 class="prose-title">About Sugi Atlas</h1>
+      <p class="prose-tagline">One deterministic, cited reference for human variants, genes,
+        diseases and drugs — open and free.</p>
+    </header>
 
-    <p><strong>Deterministic, not generated.</strong> No page text is written by a language model. Every page is
-      assembled the same way on every build by a fixed pipeline, so the reference is reproducible and each number
-      is traceable to its source and version.</p>
+    <div class="prose-body">
+      <p>Sugi Atlas is two kinds of page from one pipeline. A <strong>variant page</strong> covers one
+        germline human variant, anchored on <a href="https://www.ncbi.nlm.nih.gov/clinvar/">ClinVar</a>:
+        its clinical classification and condition, population frequency and gene constraint
+        (<a href="https://gnomad.broadinstitute.org/">gnomAD&nbsp;v4.1</a>), calibrated predictors
+        (AlphaMissense, REVEL, conservation, SpliceAI) and, where a
+        <a href="https://clinicalgenome.org/">ClinGen</a> expert panel has curated it, the applied ACMG
+        criteria, verbatim. A <strong>gene, disease or drug page</strong> covers the entity itself:
+        identifiers, transcripts and protein, function and pathways, expression, disease and drug
+        links, targets and indications. Both are mined deterministically from the
+        <a href="https://biobtree.org">BioBTree</a> knowledge graph, and every fact carries its source
+        and dataset build date.</p>
 
-    <p><strong>It describes evidence; it does not compute a verdict.</strong> Sugi Atlas reports what the
-      authoritative sources say and never re-tallies a classification of its own. Computational predictors are
-      correlated, so one calibrated predictor carries the evidence weight (AlphaMissense for missense,
-      conservation otherwise) and the rest are shown as <em>agreement signals</em>, never as additive votes —
-      following ClinGen's Sequence&nbsp;Variant&nbsp;Interpretation guidance. Labels such as
-      <a href="{{ base }}/gene/BRCA1#disagreements">evidence disagreement</a> are a quality-control signal for
-      review, not a reclassification.</p>
+      <p><strong>Deterministic, not generated.</strong> No page text is written by a language model.
+        Every page is assembled the same way on every build by a fixed pipeline, so the reference is
+        reproducible and each number is traceable to its source and version. It
+        <strong>describes evidence; it does not compute a verdict</strong>: ClinVar's classification is
+        shown as filed, and labels such as
+        <a href="{{ base }}/gene/BRCA1#disagreements">evidence disagreement</a> are a quality-control
+        signal for review, never a reclassification.</p>
 
-    <p>Everything is free and open. The pipeline and its evaluation are described in the
-      <a href="{{ base }}/method">Method</a>; for a custom build on your own data,
-      <a href="mailto:tamer.gur07@gmail.com">get in touch</a>.</p>
+      <p class="prose-note"><strong>Reference and research use only.</strong> Sugi Atlas is not a
+        diagnostic device and is not medical advice. Interpretation of a variant for an individual must
+        be done by a qualified clinician or genetic counsellor. For a custom build on your own data,
+        <a href="mailto:tamer.gur07@gmail.com">get in touch</a>.</p>
+    </div>
 
-    <p class="prose-note"><strong>Reference and research use only.</strong> Sugi Atlas is not a diagnostic
-      device and is not medical advice. Interpretation of a variant for an individual must be done by a
-      qualified clinician or genetic counsellor.</p>
+    <section id="method" class="about-method">
+      <h2 class="about-method-title">Method</h2>
+      <p class="prose-tagline">Both preprints describe the same deterministic pipeline — one page per
+        entity, built the same way. The two systems are now combined under Sugi Atlas, and a new
+        preprint covering the combined system will follow.</p>
+      <p class="preprint-layout">Layout:
+        <a href="?layout=side"{% if layout == 'side' %} class="active"{% endif %}>side by side</a>
+        <span>·</span>
+        <a href="?layout=stacked"{% if layout == 'stacked' %} class="active"{% endif %}>stacked</a>
+      </p>
 
-    {% include "_sources.html" %}
+      <div class="preprint-grid">
+        <div class="preprint-card">
+          <p class="preprint-card-kind">Variant pages</p>
+          <h3 class="preprint-card-title"><a href="#preprint-variant">Sugi Variant: A Deterministic
+            Per-Variant Genomic Reference from a Knowledge Graph for Variants and AI Agents</a></h3>
+          <p class="preprint-card-links"><a href="#preprint-variant">Read below ↓</a>
+            <span>·</span> <a href="{{ base }}/static/preprint/main.pdf" target="_blank" rel="noopener">PDF</a>
+            <span>·</span> <a href="https://zenodo.org/records/21509445" target="_blank" rel="noopener">Zenodo</a></p>
+        </div>
+        <div class="preprint-card">
+          <p class="preprint-card-kind">Gene, disease and drug pages</p>
+          <h3 class="preprint-card-title"><a href="#preprint-atlas">Sugi Atlas: A Comprehensive,
+            Deterministic Biomedical Catalog from a Knowledge Graph for Humans and AI Agents</a></h3>
+          <p class="preprint-card-links"><a href="#preprint-atlas">Read below ↓</a>
+            <span>·</span> <a href="https://github.com/tamerh/sugi-atlas/raw/main/preprint/main.pdf" target="_blank" rel="noopener">PDF</a>
+            <span>·</span> <a href="https://zenodo.org/records/20569200" target="_blank" rel="noopener">Zenodo</a></p>
+        </div>
+      </div>
+
+      <div class="preprint-duo is-{{ layout }}">
+        <section id="preprint-variant" class="preprint-block">
+          <p class="preprint-block-label">Preprint · variant pages</p>
+          {% if preprint_body %}
+          <div class="preprint-doc">{{ preprint_body | safe }}</div>
+          {% else %}
+          <p class="prose-note"><strong>The variant-preprint export is not built yet.</strong> Run
+            <code>make html</code> in the preprint repo and refresh.</p>
+          {% endif %}
+        </section>
+
+        <section id="preprint-atlas" class="preprint-block">
+          <p class="preprint-block-label">Preprint · gene, disease and drug pages</p>
+          {% if atlas_preprint_body %}
+          <div class="atlas-preprint">{{ atlas_preprint_body | safe }}</div>
+          {% else %}
+          <p class="prose-note"><strong>The Atlas-preprint copy is missing.</strong> Run
+            <code>python migration/build_atlas_preprint.py --apply</code>.</p>
+          {% endif %}
+        </section>
+      </div>
+    </section>
   </div>
-</div>
+</article>
 {% endblock %}
