@@ -43,3 +43,12 @@ def test_method_shows_both_preprints():
     # opened it must not come back. (The phrase "additional datasets" occurs inside the
     # Atlas paper itself, which is a fixed artifact.)
     assert "This is the Sugi Variant preprint" not in html
+
+
+def test_method_has_both_layouts():
+    """Side by side is the default (trial), stacked remains one link away; below
+    1100px CSS collapses it to one column."""
+    side = _get("/method")
+    assert 'class="preprint-duo is-side"' in side
+    stacked = _get("/method?layout=stacked")
+    assert 'class="preprint-duo is-stacked"' in stacked

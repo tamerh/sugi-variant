@@ -1220,9 +1220,13 @@ def about():
 
 
 @app.get("/method", response_class=HTMLResponse)
-def method():
+def method(layout: str = ""):
+    # Trial: the two papers side by side (default) or stacked. The papers are fixed
+    # artifacts with their own typography; at half width they are cramped, so this is
+    # a look, not a settled decision.
+    layout = "stacked" if (layout or "").strip().lower() == "stacked" else "side"
     return _render("method.html", nav="method", preprint_body=PREPRINT_BODY,
-                   atlas_preprint_body=ATLAS_PREPRINT_BODY)
+                   atlas_preprint_body=ATLAS_PREPRINT_BODY, layout=layout)
 
 
 # ── Atlas passthrough (Phase 1a) ────────────────────────────────────────────────

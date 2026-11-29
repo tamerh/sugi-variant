@@ -26,6 +26,11 @@
       <h1 class="prose-title">Method</h1>
       <p class="prose-tagline">Two preprints describe this system: one for the variant pages, one
         for the gene, disease and drug pages. Both are fixed, citable artifacts, reproduced below.</p>
+      <p class="preprint-layout">Layout:
+        <a href="?layout=side"{% if layout == 'side' %} class="active"{% endif %}>side by side</a>
+        <span>·</span>
+        <a href="?layout=stacked"{% if layout == 'stacked' %} class="active"{% endif %}>stacked</a>
+      </p>
     </header>
 
     <div class="preprint-grid">
@@ -47,6 +52,7 @@
       </div>
     </div>
 
+    <div class="preprint-duo is-{{ layout }}">
     <section id="preprint-variant" class="preprint-block">
       <p class="preprint-block-label">Preprint · variant pages</p>
       {% if preprint_body %}
@@ -66,6 +72,7 @@
         <code>python migration/build_atlas_preprint.py --apply</code>.</p>
       {% endif %}
     </section>
+    </div>
   </div>
 </article>
 {% endblock %}
