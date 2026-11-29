@@ -43,6 +43,12 @@ def test_method_shows_both_preprints():
     # opened it must not come back. (The phrase "additional datasets" occurs inside the
     # Atlas paper itself, which is a fixed artifact.)
     assert "This is the Sugi Variant preprint" not in html
+    # The top message states the relationship briefly: same pipeline, combined, new
+    # preprint to follow. (Normalised: the template wraps the sentence.)
+    text = " ".join(html.split())
+    assert "same deterministic pipeline" in text
+    assert "combined under Sugi Atlas" in text
+    assert "new preprint covering the combined system will follow" in text
 
 
 def test_method_has_both_layouts():
