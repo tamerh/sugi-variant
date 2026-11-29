@@ -34,8 +34,8 @@ def test_method_shows_both_preprints():
     html = _get("/method")
     assert html.count('class="preprint-card"') == 2
     assert 'id="preprint-variant"' in html and 'id="preprint-atlas"' in html
-    assert "Sugi Variant: a deterministic" in html
-    assert "Sugi Atlas: a comprehensive" in html
+    assert "Sugi Variant: A Deterministic" in html
+    assert "Sugi Atlas: A Comprehensive" in html
     # Each paper is reproduced with its own scoped typography.
     assert 'class="preprint-doc"' in html and 'class="atlas-preprint"' in html
     assert "/static/preprint/atlas/main.css" in html
