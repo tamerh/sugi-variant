@@ -1262,7 +1262,7 @@ def method():
 # Enabled only when ATLAS_ROOT is set. Serves the existing static tree byte-for-byte
 # under the app's release headers, so the URL semantics (301, trailing slash, 404,
 # .md twin, ETag) are proven before any renderer is involved. See
-# docs/atlas-migration.md and sugivariant/atlas_web.py.
+# sugivariant/atlas_web.py (and the internal migration notes).
 
 _ATLAS_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
 
