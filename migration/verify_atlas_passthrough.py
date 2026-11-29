@@ -5,8 +5,8 @@ Runs against a locally started app with ATLAS_ROOT set (dev only, prod untouched
 
     python migration/verify_atlas_passthrough.py \
         --base http://127.0.0.1:8020 \
-        --oracle /data2/atlas-migration/oracle-20261127.jsonl \
-        --redirects /data2/atlas-migration/redirects.json \
+        --oracle /data2/sugi-atlas/oracle-20261127.jsonl \
+        --redirects /data2/sugi-atlas/redirects.json \
         --sample 300
 
 Checks:

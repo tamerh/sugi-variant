@@ -15,7 +15,7 @@ Two things make this necessary rather than optional:
   custom properties leak to every page. `:root` is rewritten to `.atlas-preprint`.
 
   python migration/build_atlas_preprint.py \
-      --src /data2/atlas-migration/atlas-html/preprint --apply
+      --src /data2/sugi-atlas/atlas-html/preprint --apply
 """
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def transform(css: str) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", default="/data2/atlas-migration/atlas-html/preprint",
+    ap.add_argument("--src", default="/data2/sugi-atlas/atlas-html/preprint",
                     help="the built Atlas preprint directory")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)

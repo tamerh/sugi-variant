@@ -34,31 +34,31 @@
           {% if mv == 'flat' %}
             {% for it in nav_items %}
               {% if it.group == 'tool' %}<span class="site-nav-divider"></span>{% endif %}
-              <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+              <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
             {% endfor %}
 
           {% elif mv == 'context' %}
             {% for it in nav_items if it.key == cur %}
-              <a class="site-nav-link active" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+              <a class="site-nav-link active" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
             {% endfor %}
             <div class="nav-dd-desk">
               <details class="nav-dd">
                 <summary class="nav-dd-toggle">Browse <span class="nav-dd-caret" aria-hidden="true">▾</span></summary>
                 <div class="nav-dd-panel">
                   {% for it in nav_items if it.key != cur and it.group in ('corpus', 'atlas', 'tool') %}
-                    <a class="site-nav-link" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+                    <a class="site-nav-link" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
                   {% endfor %}
                 </div>
               </details>
             </div>
             <div class="nav-flat-mob">
               {% for it in nav_items if it.key != cur and it.group in ('corpus', 'atlas', 'tool') %}
-                <a class="site-nav-link" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+                <a class="site-nav-link" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
               {% endfor %}
             </div>
             <span class="site-nav-divider"></span>
             {% for it in nav_items if it.group == 'info' and it.key != cur %}
-              <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+              <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
             {% endfor %}
 
           {% else %}
@@ -67,19 +67,19 @@
                 <summary class="nav-dd-toggle">Browse <span class="nav-dd-caret" aria-hidden="true">▾</span></summary>
                 <div class="nav-dd-panel">
                   {% for it in nav_items if it.group in ('corpus', 'atlas') %}
-                    <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+                    <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
                   {% endfor %}
                 </div>
               </details>
             </div>
             <div class="nav-flat-mob">
               {% for it in nav_items if it.group in ('corpus', 'atlas') %}
-                <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+                <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
               {% endfor %}
             </div>
             <span class="site-nav-divider"></span>
             {% for it in nav_items if it.group in ('tool', 'info') %}
-              <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ base }}{{ it.href }}">{{ it.label }}</a>
+              <a class="site-nav-link{% if cur == it.key %} active{% endif %}" href="{{ variant_base if it.group != 'atlas' else atlas_base }}{{ it.href }}">{{ it.label }}</a>
             {% endfor %}
           {% endif %}
 

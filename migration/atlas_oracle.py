@@ -5,9 +5,9 @@ we need a baseline that says exactly what those pages are, so every later phase 
 prove parity instead of asserting it.
 
     python migration/atlas_oracle.py snapshot --root /var/www/sugi.bio/atlas \
-        --out /data2/atlas-migration/oracle-20261127.jsonl
+        --out /data2/sugi-atlas/oracle-20261127.jsonl
     python migration/atlas_oracle.py verify --root /var/www/sugi.bio/atlas \
-        --snapshot /data2/atlas-migration/oracle-20261127.jsonl
+        --snapshot /data2/sugi-atlas/oracle-20261127.jsonl
 
 A snapshot line is one page:
 

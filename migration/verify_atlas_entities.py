@@ -7,7 +7,7 @@ the corpus was built from the static tree — plus the `.md` twin by sha.
 
     python migration/verify_atlas_entities.py \
         --base http://127.0.0.1:8111 \
-        --index /data2/atlas-migration/atlas_index.db \
+        --index /data2/sugi-atlas/atlas_index.db \
         --sample 2000 --threads 8
 """
 from __future__ import annotations

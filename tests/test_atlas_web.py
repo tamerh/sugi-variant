@@ -190,14 +190,17 @@ def test_type_index_keeps_only_its_main_and_gets_the_app_header(site, tmp_path):
     assert "atlas-site.css" in r.text          # its classes come from the Atlas CSS
 
 
-def test_the_atlas_landing_is_an_app_browse_page(site, monkeypatch):
+def test_the_atlas_root_is_the_shared_entry_page(site, monkeypatch):
+    """/atlas/ and /variant/ are the same front door; the old browse page is retired."""
+    monkeypatch.setattr(ATW, "enabled", lambda: True)
+    monkeypatch.setattr(ATW, "cache_enabled", lambda: True)
     monkeypatch.setattr(ATW, "type_counts",
                         lambda: {"gene": 29336, "disease": 18596, "drug": 6419})
     r = site.get("/atlas/")
     assert r.status_code == 200
     assert "29,336" in r.text and "18,596" in r.text and "6,419" in r.text
     assert 'href="/atlas/gene/"' in r.text
-    assert 'class="site-nav-link active"' not in r.text   # browse is not a nav item
+    assert "<title>Sugi Atlas" in r.text
 
 
 # ── review fixes ──────────────────────────────────────────────────────────────

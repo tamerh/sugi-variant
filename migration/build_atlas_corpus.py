@@ -17,9 +17,9 @@ normalised the way Atlas's own search normalises them), so the resolver can answ
 "carasil syndrome" without loading a 13 MB JSON at serve time.
 
     python migration/build_atlas_corpus.py \
-        --html /data2/atlas-migration/atlas-html \
-        --out /data2/atlas-migration/atlas-cache \
-        --index /data2/atlas-migration/atlas_index.db \
+        --html /data2/sugi-atlas/atlas-html \
+        --out /data2/sugi-atlas/atlas-cache \
+        --index /data2/sugi-atlas/atlas_index.db \
         --apply
 
 Site-level pages (about, the type indexes, the home page) are not entities: they stay

@@ -140,3 +140,21 @@ def test_a_gene_offers_both_pages_with_different_badges(corpus, monkeypatch):
     assert variants[0]["url"] == "gene/BRCA1"
     assert variants[0]["sub"] == "11,591"
     assert "atlas/gene/BRCA1/" in genes
+
+
+# ── the "known gene, no variants" path ────────────────────────────────────────
+def test_gene_without_variants_is_a_404_not_a_500(monkeypatch):
+    """`_gene_hub_context` returns an HTMLResponse for a real gene with no variant
+    pages. Both call sites must pass it through: prod spent a week returning 500s
+    because the old code splatted it into `_render(**ctx)`."""
+    from fastapi.responses import HTMLResponse as _HTML
+
+    monkeypatch.setattr(A, "_gene_hub_context",
+                        lambda g: _HTML("<html>no variants</html>", status_code=404))
+    client = TestClient(A.app)
+    r = client.get("/gene/C6orf89")
+    assert r.status_code == 404
+    assert "no variants" in r.text
+    md = client.get("/gene/C6orf89.md")
+    assert md.status_code == 404
+    assert "No variant pages" in md.text

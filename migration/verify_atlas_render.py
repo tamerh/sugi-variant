@@ -8,7 +8,7 @@ both pages in a real browser and compares the article DOM after the script ran.
 
     python migration/verify_atlas_render.py \
         --base http://127.0.0.1:8115 \
-        --root /data2/atlas-migration/atlas-html \
+        --root /data2/sugi-atlas/atlas-html \
         --sample 25
 
 Static page: file://<root>/<type>/<slug>/index.html
@@ -90,8 +90,8 @@ def check_search(page, base, query="imatinib"):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8115")
-    ap.add_argument("--root", default="/data2/atlas-migration/atlas-html")
-    ap.add_argument("--index", default="/data2/atlas-migration/atlas_index.db")
+    ap.add_argument("--root", default="/data2/sugi-atlas/atlas-html")
+    ap.add_argument("--index", default="/data2/sugi-atlas/atlas_index.db")
     ap.add_argument("--sample", type=int, default=25)
     ap.add_argument("--search", default="imatinib",
                     help="query for the search-box check (empty string skips it)")

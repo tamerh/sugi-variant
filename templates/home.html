@@ -17,7 +17,7 @@
     <p class="hero-search-sub">Deterministic, cited reference pages for human variants,
       genes, diseases and drugs. Search a variant, gene, rsID, disease or drug.</p>
 
-    <form class="hero-search-box" action="{{ base }}/" method="get" role="search">
+    <form class="hero-search-box" action="{{ variant_base }}/" method="get" role="search">
       <span class="search-icon-large" aria-hidden="true"><svg viewBox="0 0 20 20" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.6"/><path d="M12.9 12.9l4.2 4.2"/></svg></span>
       <textarea id="q2" name="q" rows="1" class="hero-search-input"
                 placeholder="e.g. PTEN R130Q, BRCA1, imatinib"
@@ -26,21 +26,21 @@
 
     <p class="hero-chips-label">Try:</p>
     <div class="hero-chips">
-      <a class="hero-chip hero-chip-target" href="{{ base }}/pten-p-arg130gln">PTEN R130Q</a>
-      <a class="hero-chip hero-chip-target" href="{{ base }}/gene/BRCA1">BRCA1 · variants</a>
-      <a class="hero-chip hero-chip-entity" href="{{ base }}/atlas/gene/BRCA1/">BRCA1 · gene context</a>
-      <a class="hero-chip hero-chip-entity" href="{{ base }}/atlas/drug/imatinib/">imatinib</a>
-      <a class="hero-chip hero-chip-entity" href="{{ base }}/atlas/disease/cerebral-arteriopathy-autosomal-recessive-with-subcortical-infarcts-and-leukoencephalopathy-2/">carasil syndrome</a>
+      <a class="hero-chip hero-chip-target" href="{{ variant_base }}/pten-p-arg130gln">PTEN R130Q</a>
+      <a class="hero-chip hero-chip-target" href="{{ variant_base }}/gene/BRCA1">BRCA1 · variants</a>
+      <a class="hero-chip hero-chip-entity" href="{{ atlas_base }}/atlas/gene/BRCA1/">BRCA1 · gene context</a>
+      <a class="hero-chip hero-chip-entity" href="{{ atlas_base }}/atlas/drug/imatinib/">imatinib</a>
+      <a class="hero-chip hero-chip-entity" href="{{ atlas_base }}/atlas/disease/cerebral-arteriopathy-autosomal-recessive-with-subcortical-infarcts-and-leukoencephalopathy-2/">carasil syndrome</a>
     </div>
 
     {% if n_entities %}
     <div class="hero-entries">
-      <a class="hero-entry" href="{{ base }}/genes">
+      <a class="hero-entry" href="{{ variant_base }}/genes">
         <span class="hero-entry-n">{{ "{:,}".format(n_variants) }}</span>
         <span class="hero-entry-label">Variant pages</span>
         <span class="hero-entry-sub">ClinVar classification with gnomAD frequency, AlphaMissense, conservation, SpliceAI, ClinGen codes and flagged disagreements.</span>
       </a>
-      <a class="hero-entry" href="{{ base }}/atlas/">
+      <a class="hero-entry" href="{{ atlas_base }}/atlas/">
         <span class="hero-entry-n">{{ "{:,}".format(n_entities) }}</span>
         <span class="hero-entry-label">Genes, diseases &amp; drugs</span>
         <span class="hero-entry-sub">{{ "{:,}".format(n_entity_genes) }} genes, {{ "{:,}".format(n_diseases) }} diseases and {{ "{:,}".format(n_drugs) }} drugs — function, structure, pathways and links.</span>
@@ -50,9 +50,9 @@
 
     <p class="hero-chips-label hero-chips-label-tight">Or compare a set:</p>
     <div class="hero-chips">
-      <a class="hero-chip hero-chip-set" href="{{ base }}/set?v=tp53-p-arg175his,tp53-p-arg248gln,tp53-p-arg273his">TP53 hotspots · 3</a>
-      <a class="hero-chip hero-chip-set" href="{{ base }}/set?v=pten-p-arg130gln,pten-p-arg130gly,pten-p-arg130pro">PTEN R130 alleles · 3</a>
-      <a class="hero-chip hero-chip-set" href="{{ base }}/set?v=cftr-p-phe508del,cftr-p-gly542ter">CFTR variant pair · 2</a>
+      <a class="hero-chip hero-chip-set" href="{{ variant_base }}/set?v=tp53-p-arg175his,tp53-p-arg248gln,tp53-p-arg273his">TP53 hotspots · 3</a>
+      <a class="hero-chip hero-chip-set" href="{{ variant_base }}/set?v=pten-p-arg130gln,pten-p-arg130gly,pten-p-arg130pro">PTEN R130 alleles · 3</a>
+      <a class="hero-chip hero-chip-set" href="{{ variant_base }}/set?v=cftr-p-phe508del,cftr-p-gly542ter">CFTR variant pair · 2</a>
     </div>
 
     <div class="hero-stats">

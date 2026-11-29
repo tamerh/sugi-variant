@@ -8,11 +8,11 @@ application takes over `/atlas/*` and those rules are forgotten, every renamed e
     python migration/nginx_redirects.py extract \
         --conf /data/ext/deploy/sugi-disease-rename-redirects.conf \
         --conf /data/ext/deploy/sugi-gene-atlas-redirects.conf \
-        --out /data2/atlas-migration/redirects.json
+        --out /data2/sugi-atlas/redirects.json
 
     python migration/nginx_redirects.py verify \
-        --table /data2/atlas-migration/redirects.json \
-        --oracle /data2/atlas-migration/oracle-20261127.jsonl
+        --table /data2/sugi-atlas/redirects.json \
+        --oracle /data2/sugi-atlas/oracle-20261127.jsonl
 
 `verify` is offline on purpose: every rule's target must exist in the oracle snapshot,
 so a rename that points at a page which no longer exists fails the gate without any

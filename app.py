@@ -47,6 +47,14 @@ from sugivariant import atlas_web as ATW                  # noqa: E402
 
 ROOT = pathlib.Path(__file__).parent
 BASE = os.environ.get("BASE_PATH", "").rstrip("/")
+# The app serves two corpora under two public roots. VARIANT_BASE is the prefix the
+# variant pages are mounted at (/variant in production, "" in tests); ATLAS_BASE is the
+# prefix the Atlas pages are mounted at ("" once /atlas is proxied straight to the app;
+# it equals VARIANT_BASE in dev, where the preview nests /variant/atlas). They are
+# deployment constants, not per-request: which template renders decides which one is used.
+_AB = os.environ.get("ATLAS_PUBLIC_BASE")
+VARIANT_BASE = BASE
+ATLAS_BASE = (BASE if _AB is None else _AB).rstrip("/")
 CACHE_DIR = pathlib.Path(os.environ.get("CACHE_DIR") or (ROOT / "cache"))
 SERVE_MODE = (os.environ.get("VARIANT_SERVE") or "auto").strip().lower()
 RELEASE_MODE = SERVE_MODE in ("release", "snapshot")
@@ -57,6 +65,8 @@ RELEASE_PATH = pathlib.Path(os.environ.get("VARIANT_RELEASE")
 env = Environment(loader=FileSystemLoader(str(ROOT / "templates")),
                   autoescape=select_autoescape(["html"]))
 env.globals["base"] = BASE
+env.globals["variant_base"] = VARIANT_BASE
+env.globals["atlas_base"] = ATLAS_BASE
 env.globals["release"] = None
 env.globals["released_at"] = None
 def _asset_v() -> str:
@@ -217,7 +227,7 @@ def _preprint_body():
     html = (ROOT / "static" / "preprint" / "main.html").read_text(encoding="utf-8")
     body = html.split("<body>", 1)[1].split("</body>", 1)[0]
     # main0x/1x/….svg -> {base}/static/preprint/…  (keeps make4ht's single-quote form)
-    body = re.sub(r"src='(main[0-9]+x\.svg)'", rf"src='{BASE}/static/preprint/\1'", body)
+    body = re.sub(r"src='(main[0-9]+x\.svg)'", rf"src='{VARIANT_BASE}/static/preprint/\1'", body)
     # The two papers share ids (intro, methods, TBL-1-*); namespace this one so its
     # anchors resolve inside it and not into the other paper.
     return _prefix_ids(body, "pv-")
@@ -235,7 +245,7 @@ def _atlas_preprint_body():
     html = (ROOT / "static" / "preprint" / "atlas" / "main.html").read_text(encoding="utf-8")
     body = html.split("<body>", 1)[1].split("</body>", 1)[0]
     body = re.sub(r"src='(main[0-9]+x\.svg)'",
-                  rf"src='{BASE}/static/preprint/atlas/\1'", body)
+                  rf"src='{VARIANT_BASE}/static/preprint/atlas/\1'", body)
     return _prefix_ids(body, "pa-")
 
 
@@ -555,9 +565,13 @@ def release_line_md():
     return "_" + " · ".join(parts) + "_"
 
 
-def _render(tpl, **ctx):
+def _render(tpl, base=None, **ctx):
     """Render a template, deriving the variant page's presentation states here rather
     than at each call site.
+
+    `base` is the public prefix of the page being rendered (`base` in templates covers
+    assets and self-links); the two corpus roots are always available as `variant_base`
+    and `atlas_base`.
 
     `ui` holds every semantic state the page styles on (see sugivariant/present.py).
     Computing it here means a caller cannot render the page without it and get an
@@ -568,6 +582,8 @@ def _render(tpl, **ctx):
         ctx["ui"] = evidence_view(ctx["v"], ctx.get("freq_g"))
         ctx["ui"]["groups"] = evidence_groups(ctx["v"])
         ctx["ui"]["transcripts"] = transcript_view(ctx["v"])
+    if base is not None:
+        ctx["base"] = base
     return env.get_template(tpl).render(**ctx)
 
 
@@ -894,8 +910,8 @@ def _resolution_response(kind, term, hits, entities=None):
     """One hit → redirect to its page; else render the results/disambiguation page."""
     if len(hits) == 1 and not entities:
         if hits[0].get("kind") == "gene":
-            return RedirectResponse(f"{BASE}/gene/{hits[0]['gene']}", status_code=307)
-        return RedirectResponse(f"{BASE}/{hits[0]['canonical_slug']}", status_code=307)
+            return RedirectResponse(f"{VARIANT_BASE}/gene/{hits[0]['gene']}", status_code=307)
+        return RedirectResponse(f"{VARIANT_BASE}/{hits[0]['canonical_slug']}", status_code=307)
     return HTMLResponse(_render("results.html", kind=kind, term=term, hits=hits,
                                 entities=entities or [],
                                 entity_groups=_entity_groups(entities or [])))
@@ -1099,10 +1115,10 @@ def home(q: str = ""):
         parts = [p for p in (s.strip() for s in _SET_SPLIT.split(q)) if p]
         if len(parts) > 1:
             from urllib.parse import quote
-            return RedirectResponse(f"{BASE}/set?q={quote(q)}", status_code=307)
+            return RedirectResponse(f"{VARIANT_BASE}/set?q={quote(q)}", status_code=307)
         kind, term, hits = resolve_query(q)
         if not hits and _sv_lookup(q):
-            return RedirectResponse(f"{BASE}/sv/{q}", status_code=307)
+            return RedirectResponse(f"{VARIANT_BASE}/sv/{q}", status_code=307)
         if not hits and ATW.servable():
             # Nothing in the variant corpora: ask Atlas, the other half of this app.
             # A single entity redirects; several render the labelled list, because a
@@ -1111,20 +1127,26 @@ def home(q: str = ""):
             if len(ents) == 1:
                 e = ents[0]
                 return RedirectResponse(
-                    f"{BASE}/atlas/{e['type']}/{e['slug']}/", status_code=307)
+                    f"{ATLAS_BASE}/atlas/{e['type']}/{e['slug']}/", status_code=307)
             if ents:
                 return _resolution_response(kind, term, [], entities=ents)
         return _resolution_response(kind, term, hits)
+    return _entry_page(VARIANT_BASE)
+
+
+def _entry_page(base):
+    """The merged entry page. Served at /variant/ and at /atlas/ — same page, one per
+    corpus root; every link inside it names its corpus explicitly."""
     s = _corpus_stats()
     by_type = ATW.type_counts() if (ATW.enabled() and ATW.cache_enabled()) else {}
-    return HTMLResponse(_render("home.html", n_variants=s["variants"],
+    return HTMLResponse(_render("home.html", base=base, nav="home",
+                                n_variants=s["variants"],
                                 n_genes=s["genes"], n_flagged=s["flagged"],
                                 n_pathogenic=s.get("pathogenic"), n_vus=s.get("vus"),
                                 n_entities=sum(by_type.values()),
                                 n_diseases=by_type.get("disease") or 0,
                                 n_drugs=by_type.get("drug") or 0,
-                                n_entity_genes=by_type.get("gene") or 0,
-                                nav="home"))
+                                n_entity_genes=by_type.get("gene") or 0))
 
 
 _SET_MAX = 60
@@ -1149,7 +1171,7 @@ def variant_set(v: str = "", q: str = ""):
                 if h["canonical_slug"] not in slugs:
                     slugs.append(h["canonical_slug"])
         if slugs:
-            return RedirectResponse(f"{BASE}/set?v=" + ",".join(slugs[:_SET_MAX]), status_code=307)
+            return RedirectResponse(f"{VARIANT_BASE}/set?v=" + ",".join(slugs[:_SET_MAX]), status_code=307)
         miss = lines
         return HTMLResponse(_render("set.html", rows=[], missing=miss, stats=None,
                                     worklist=[], gene_groups=[], meta=CAT_META, nav="set", capped=False))
@@ -1255,7 +1277,7 @@ def about(layout: str = ""):
 def method():
     # About and Method were one story told twice; they are now one page. The URL is
     # indexed and linked from the citation block, so it lands on the method section.
-    return RedirectResponse(f"{BASE}/about#method", status_code=301)
+    return RedirectResponse(f"{VARIANT_BASE}/about#method", status_code=301)
 
 
 # ── Atlas passthrough (Phase 1a) ────────────────────────────────────────────────
@@ -1269,7 +1291,7 @@ _ATLAS_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800
 
 @app.get("/atlas", include_in_schema=False)
 def atlas_no_slash():
-    return RedirectResponse(f"{BASE}/atlas/", status_code=301)
+    return RedirectResponse(f"{ATLAS_BASE}/atlas/", status_code=301)
 
 
 @app.get("/atlas/{rel:path}", include_in_schema=False)
@@ -1286,7 +1308,7 @@ def atlas_page(rel: str, request: Request):
     action, value = ATW.target_for(rel)
     if action == "redirect":
         return RedirectResponse(value if value.startswith("http")
-                                else f"{BASE}{value}", status_code=301)
+                                else f"{ATLAS_BASE}{value}", status_code=301)
     if action == "404":
         raise StarletteHTTPException(404, "Not found.")
     # Site-level Atlas pages (the type indexes, about, sources) are wrapped in the app
@@ -1294,12 +1316,9 @@ def atlas_page(rel: str, request: Request):
     # old static site, which reads as a different website.
     stem = value[:-len("index.html")].rstrip("/") if value.endswith("index.html") else None
     if stem == "":
-        by_type = ATW.type_counts()
-        return HTMLResponse(_render("atlas_index.html", nav="browse",
-                                    n_genes=by_type.get("gene") or 0,
-                                    n_diseases=by_type.get("disease") or 0,
-                                    n_drugs=by_type.get("drug") or 0,
-                                    n_total=sum(by_type.values())))
+        # /atlas/ is the same entry page as /variant/ (the two corpus roots share one
+        # front door); the old browse page is retired.
+        return _entry_page(ATLAS_BASE)
     if stem in ("gene", "disease", "drug", "about", "sources"):
         sec = ATW.section(stem)
         if sec:
@@ -1307,7 +1326,7 @@ def atlas_page(rel: str, request: Request):
                                         title=sec["title"],
                                         description=sec["description"],
                                         canonical=sec["canonical"],
-                                        body=ATW.rewrite_links(sec["html"], BASE)))
+                                        body=ATW.rewrite_links(sec["html"], ATLAS_BASE), base=ATLAS_BASE))
 
     # Pickle corpus (Phase 1b): entity pages come from the record, site-level pages
     # still come from the tree.
@@ -1326,17 +1345,17 @@ def atlas_page(rel: str, request: Request):
                 n = IX.gene_count(ix, slug) if ix else 0
                 if n:
                     variant_gene = {"gene": slug, "n": n}
-            body = ATW.rewrite_links(rec["body_html"], BASE)
+            body = ATW.rewrite_links(rec["body_html"], ATLAS_BASE)
             if variant_gene:
                 body = ATW.add_variant_link(body, variant_gene["gene"],
-                                            variant_gene["n"], BASE)
+                                            variant_gene["n"], VARIANT_BASE)
             # A bare str return would be JSON-encoded by FastAPI; this route can also
             # return Redirect/Response, so the content type has to be explicit here.
             return HTMLResponse(_render("atlas_entity.html",
                                         title=rec["title"],
                                         description=ATW.excerpt(rec),
                                         canonical=rec.get("canonical"),
-                                        body=body,
+                                        body=body, base=ATLAS_BASE,
                                         nav=f"atlas_{etype}"))
         if leaf == "index.md":
             rec = ATW.entity(etype, slug)
@@ -1347,7 +1366,7 @@ def atlas_page(rel: str, request: Request):
                 raise StarletteHTTPException(404, "No markdown twin.")
             # The HTML fragment goes through rewrite_links; the twin must too, or its
             # 191 /atlas links leave the deployment behind the dev prefix.
-            md = ATW.rewrite_links(md, BASE)
+            md = ATW.rewrite_links(md, ATLAS_BASE)
             etag = '"' + (rec.get("md_sha") or "")[:32] + '"'
             headers = {"Cache-Control": _ATLAS_CACHE, "ETag": etag,
                        "Content-Type": "text/markdown; charset=utf-8"}
@@ -1384,7 +1403,9 @@ def genes_directory():
     return _render("genes.html", groups=groups, total=total, nav="genes")
 
 
-_PUB = "https://sugi.bio" + (BASE or "/variant")
+_ORIGIN = "https://sugi.bio"
+_PUB = _ORIGIN + (VARIANT_BASE or "/variant")     # variant pages, sitemaps, .md twins
+_PUB_ATLAS = _ORIGIN + ATLAS_BASE                 # atlas entities (# /atlas/... appended)
 env.globals["pub"] = _PUB   # absolute public base, for canonical citation URLs
 
 
@@ -1674,7 +1695,7 @@ def sitemap_atlas(chunk: int):
         raise StarletteHTTPException(404, "No Atlas sitemap.")
     lm = _atlas_lastmod()
     lm_tag = f"<lastmod>{lm}</lastmod>" if lm else ""
-    urls = "".join(f"<url><loc>{_PUB}/atlas/{t}/{s}/</loc>{lm_tag}</url>"
+    urls = "".join(f"<url><loc>{_PUB_ATLAS}/atlas/{t}/{s}/</loc>{lm_tag}</url>"
                    for t, s in rows)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
@@ -1704,7 +1725,7 @@ def sitemap_gene(gene: str):
 @app.get("/disagreements")
 def disagreements_hub():
     # Folded into the per-gene hubs (each gene's QC section); browse via /genes.
-    return RedirectResponse(f"{BASE}/genes", status_code=308)
+    return RedirectResponse(f"{VARIANT_BASE}/genes", status_code=308)
 
 
 _DZ_CAP = 150   # per-category display cap (best-reviewed first); avoids a 2000-row whale dump
@@ -1714,7 +1735,7 @@ _DZ_CAP = 150   # per-category display cap (best-reviewed first); avoids a 2000-
 def disagreements_gene(gene: str):
     # The per-gene disagreements now live in a section on the gene hub; keep the old
     # URL working by redirecting to that anchor.
-    return RedirectResponse(f"{BASE}/gene/{gene.upper().strip('/')}#disagreements",
+    return RedirectResponse(f"{VARIANT_BASE}/gene/{gene.upper().strip('/')}#disagreements",
                             status_code=308)
 
 
@@ -1816,7 +1837,7 @@ def _atlas_gene_block(gene: str):
     if not COMPOSE_GENE:
         return None
     from sugivariant import compose
-    return compose.gene_block(gene, BASE)
+    return compose.gene_block(gene, ATLAS_BASE)
 
 
 @app.get("/gene/{gene}.md", response_class=PlainTextResponse)
@@ -1828,6 +1849,13 @@ def gene_md(gene: str, section: str = ""):
     same `?section=`, same cap discipline (a capped list says how many it omitted).
     """
     ctx = _gene_hub_context(gene)
+    if isinstance(ctx, HTMLResponse):
+        # The same graceful path as the HTML hub. A gene we know but have no variants
+        # for is a 404 with a sentence, never a 500 (splatting the response into
+        # _render is a TypeError) and never a 200 carrying an error page.
+        return PlainTextResponse("No variant pages for this gene.\n",
+                                 status_code=404,
+                                 media_type="text/plain; charset=utf-8")
     ctx_gene = ctx["gene"]
     atlas = _atlas_gene_block(ctx_gene)
     return _md_response(VR.render_gene_md(ctx, url=f"{_PUB}/gene/{ctx_gene}",
