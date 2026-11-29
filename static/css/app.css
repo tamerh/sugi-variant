@@ -845,3 +845,9 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 @media (max-width: 1100px) {
   .preprint-duo.is-side { grid-template-columns: 1fr; }
 }
+
+/* ── /atlas/ browse index + wrapped Atlas section pages ──────────────────────── */
+.atlas-browse { padding-top: 2rem; }
+.atlas-browse .hero-entries { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: none; }
+@media (max-width: 900px) { .atlas-browse .hero-entries { grid-template-columns: 1fr; } }
+.atlas-section { min-height: 40vh; }

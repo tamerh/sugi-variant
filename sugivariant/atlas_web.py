@@ -353,6 +353,38 @@ def rewrite_links(html: str, base: str) -> str:
     return re.sub(r"(href|src)=([\"\']?)/atlas/", lambda m: f"{m.group(1)}={m.group(2)}{base}/atlas/", html)
 
 
+_MAIN = re.compile(r"<main\b[^>]*>.*?</main>", re.S | re.I)
+_TITLE = re.compile(r"<title>(.*?)</title>", re.S | re.I)
+_DESC = re.compile(r"<meta[^>]*name=[\"']?description[\"']?[^>]*content=[\"']([^\"']*)", re.I)
+_CANON = re.compile(r"<link[^>]*rel=[\"']?canonical[\"']?[^>]*href=[\"']?([^\"'\s>]+)", re.I)
+
+
+def section(rel: str) -> dict | None:
+    """A site-level Atlas page (a type index, about, sources) as a <main> fragment.
+
+    These pages are not entities, so they have no pickle; they still belong inside the
+    app shell once the menu points at them. Only `<main>` is taken -- the page's own
+    header, nav and footer are the old site, which is what the wrapper replaces.
+    """
+    rel = _safe(rel)
+    if rel is None:
+        return None
+    path = ROOT / rel / "index.html"
+    if not path.is_file():
+        return None
+    html = path.read_text(encoding="utf-8", errors="replace")
+    m = _MAIN.search(html)
+    if not m:
+        return None
+    title = (_TITLE.search(html).group(1) if _TITLE.search(html) else rel)
+    title = title.split(" · ")[0].strip()
+    desc = _DESC.search(html)
+    canon = _CANON.search(html)
+    return {"html": m.group(0), "title": title,
+            "description": desc.group(1) if desc else title,
+            "canonical": canon.group(1) if canon else None}
+
+
 def read(rel: str):
     """(bytes, content_type, etag) for a tree-relative path, or None if absent."""
     rel = _safe(rel)

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{#
+  /atlas/ — the entity browser. The old static home had its own search, header and
+  featured lists; this is the browse index: three corpora, their counts, and the way in.
+  Search lives on the entry page (/), which is where the header's links and the
+  resolver already point.
+#}
+{% block title %}Browse{% endblock %}
+{% block content %}
+<div class="container atlas-browse">
+  <header class="prose-header">
+    <nav class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a> <span>›</span> browse</nav>
+    <h1 class="prose-title">Browse</h1>
+    <p class="prose-tagline">{{ "{:,}".format(n_total) }} gene, disease and drug pages, built
+      deterministically from primary databases. Search from the <a href="{{ base }}/">home page</a>.</p>
+  </header>
+
+  <div class="hero-entries">
+    <a class="hero-entry" href="{{ base }}/atlas/gene/">
+      <span class="hero-entry-n">{{ "{:,}".format(n_genes) }}</span>
+      <span class="hero-entry-label">Genes</span>
+      <span class="hero-entry-sub">Identifiers, transcripts, protein, function, expression, pathways and disease links.</span>
+    </a>
+    <a class="hero-entry" href="{{ base }}/atlas/disease/">
+      <span class="hero-entry-n">{{ "{:,}".format(n_diseases) }}</span>
+      <span class="hero-entry-label">Diseases</span>
+      <span class="hero-entry-sub">Clinical features, genetics, associated genes, therapeutics and trials.</span>
+    </a>
+    <a class="hero-entry" href="{{ base }}/atlas/drug/">
+      <span class="hero-entry-n">{{ "{:,}".format(n_drugs) }}</span>
+      <span class="hero-entry-label">Drugs</span>
+      <span class="hero-entry-sub">Targets, mechanism, indications, pharmacology and pharmacogenomics.</span>
+    </a>
+  </div>
+</div>
+{% endblock %}

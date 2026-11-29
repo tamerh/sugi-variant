@@ -167,3 +167,32 @@ def test_entity_page_carries_the_atlas_enhancement_script():
         assert marker in src, f"script lost its {marker} handling"
     tpl = (root / "templates" / "atlas_entity.html").read_text()
     assert "/static/js/atlas-entity.js" in tpl
+
+
+# ── Phase 3d: site-level Atlas pages inside the app shell ─────────────────────
+def test_type_index_keeps_only_its_main_and_gets_the_app_header(site, tmp_path):
+    page = tmp_path / "atlas" / "gene" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(
+        "<html><head><title>Genes · Sugi Atlas</title></head><body>"
+        "<header class=site-header><a class=site-title>OLD SHELL</a></header>"
+        "<main id=main-content><h1>Genes</h1><p>29336 genes</p></main>"
+        "<footer class=site-footer>OLD FOOTER</footer></body></html>")
+
+    r = site.get("/atlas/gene/")
+    assert r.status_code == 200
+    assert "<h1>Genes</h1>" in r.text and "29336 genes" in r.text
+    # The page's own chrome is replaced by the app's.
+    assert "OLD SHELL" not in r.text and "OLD FOOTER" not in r.text
+    assert r.text.count('class="site-nav-link') == len(A.NAV_ITEMS)
+    assert "atlas-site.css" in r.text          # its classes come from the Atlas CSS
+
+
+def test_the_atlas_landing_is_an_app_browse_page(site, monkeypatch):
+    monkeypatch.setattr(ATW, "type_counts",
+                        lambda: {"gene": 29336, "disease": 18596, "drug": 6419})
+    r = site.get("/atlas/")
+    assert r.status_code == 200
+    assert "29,336" in r.text and "18,596" in r.text and "6,419" in r.text
+    assert 'href="/atlas/gene/"' in r.text
+    assert 'class="site-nav-link active"' not in r.text   # browse is not a nav item

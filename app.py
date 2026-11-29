@@ -1260,6 +1260,26 @@ def atlas_page(rel: str, request: Request):
                                 else f"{BASE}{value}", status_code=301)
     if action == "404":
         raise StarletteHTTPException(404, "Not found.")
+    # Site-level Atlas pages (the type indexes, about, sources) are wrapped in the app
+    # shell. Without this, clicking "Genes" in the menu left the app and landed on the
+    # old static site, which reads as a different website.
+    stem = value[:-len("index.html")].rstrip("/") if value.endswith("index.html") else None
+    if stem == "":
+        by_type = ATW.type_counts()
+        return HTMLResponse(_render("atlas_index.html", nav="browse",
+                                    n_genes=by_type.get("gene") or 0,
+                                    n_diseases=by_type.get("disease") or 0,
+                                    n_drugs=by_type.get("drug") or 0,
+                                    n_total=sum(by_type.values())))
+    if stem in ("gene", "disease", "drug", "about", "sources"):
+        sec = ATW.section(stem)
+        if sec:
+            return HTMLResponse(_render("atlas_section.html", nav=f"atlas_{stem}",
+                                        title=sec["title"],
+                                        description=sec["description"],
+                                        canonical=sec["canonical"],
+                                        body=ATW.rewrite_links(sec["html"], BASE)))
+
     # Pickle corpus (Phase 1b): entity pages come from the record, site-level pages
     # still come from the tree.
     parts = value.rstrip("/").split("/")
