@@ -335,10 +335,9 @@
 .set-flagged{background:color-mix(in srgb, var(--flag) 7%, transparent)}
 .set-table tbody tr{border-top:1px solid var(--border)}
 
-/* ── autocomplete: per-row action buttons (Add a variant / Open) ── */
+/* ── autocomplete rows ── */
 .ac-item{align-items:center;text-decoration:none}          /* div rows: no link underline */
-  border:1px solid color-mix(in srgb,var(--conflict,#8e44ad) 35%,transparent)}
-/* the highlighted row fills its primary button; hovering a button fills that button */
+
 /* ── footer: bulletproof centering (each line centered as a flex item) ── */
 .site-footer .container{display:flex;flex-direction:column;align-items:center;text-align:center}
 .site-footer-tagline{max-width:70ch}
