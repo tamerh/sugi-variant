@@ -1134,12 +1134,13 @@ def home(q: str = ""):
     return _entry_page(VARIANT_BASE)
 
 
-def _entry_page(base):
+def _entry_page(base, nav="home"):
     """The merged entry page. Served at /variant/ and at /atlas/ — same page, one per
-    corpus root; every link inside it names its corpus explicitly."""
+    corpus root; every link inside it names its corpus explicitly. `nav` says which
+    corpus root it was served from, so the brand link goes back there."""
     s = _corpus_stats()
     by_type = ATW.type_counts() if (ATW.enabled() and ATW.cache_enabled()) else {}
-    return HTMLResponse(_render("home.html", base=base, nav="home",
+    return HTMLResponse(_render("home.html", base=base, nav=nav,
                                 n_variants=s["variants"],
                                 n_genes=s["genes"], n_flagged=s["flagged"],
                                 n_pathogenic=s.get("pathogenic"), n_vus=s.get("vus"),
@@ -1318,7 +1319,7 @@ def atlas_page(rel: str, request: Request):
     if stem == "":
         # /atlas/ is the same entry page as /variant/ (the two corpus roots share one
         # front door); the old browse page is retired.
-        return _entry_page(ATLAS_BASE)
+        return _entry_page(ATLAS_BASE, nav="atlas")
     if stem in ("gene", "disease", "drug", "about", "sources"):
         sec = ATW.section(stem)
         if sec:

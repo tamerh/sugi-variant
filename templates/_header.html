@@ -14,9 +14,12 @@
 #}
 {% set mv = menu_variant|default('browse') %}
 {% set cur = current_nav_key(nav|default('')) %}
+{# The brand is the way home. On an Atlas page that is the Atlas root (/atlas/), on a
+   variant page the variant root (/variant/); "/" is the separate static sugi.bio site. #}
+{% set brand_href = (atlas_base ~ '/atlas/') if (nav|default('')).startswith('atlas') else (variant_base ~ '/') %}
 <header class="site-header">
   <div class="container header-inner">
-    <a href="{{ base }}/" class="site-title">
+    <a href="{{ brand_href }}" class="site-title">
       <span class="site-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
              stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
