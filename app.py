@@ -85,7 +85,6 @@ NAV_ITEMS = [
     {"key": "atlas_gene", "label": "Genes", "href": "/atlas/gene/", "group": "atlas"},
     {"key": "atlas_disease", "label": "Diseases", "href": "/atlas/disease/", "group": "atlas"},
     {"key": "atlas_drug", "label": "Drugs", "href": "/atlas/drug/", "group": "atlas"},
-    {"key": "set", "label": "Sets", "href": "/set", "group": "tool"},
     {"key": "about", "label": "About", "href": "/about", "group": "info"},
 ]
 

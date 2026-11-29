@@ -7,6 +7,12 @@
     <p class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a><span>/</span>Genes</p>
     <h1 class="set-title">Genes <span class="set-title-n">— {{ "{:,}".format(total) }} genes</span></h1>
     <p class="set-sub">Every gene with at least one ClinVar germline variant we build — pathogenic through benign. Pick a gene for its variants and evidence.</p>
+    {# Sets left the header menu (it sat oddly among the page kinds); it belongs here,
+       next to the variant pages it compares. #}
+    <p class="genes-set-cta">
+      <a class="btn btn-ghost" href="{{ base }}/set">Compare a set of variants →</a>
+      <span class="genes-set-hint">Paste a list and see them side by side, with disagreements first.</span>
+    </p>
     <p class="dz-summary" style="margin:.5rem 0 0">
       {% for letter in groups %}<a class="gh-flag" style="text-decoration:none" href="#L{{ letter }}">{{ letter }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
     </p>

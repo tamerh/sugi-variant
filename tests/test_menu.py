@@ -19,9 +19,10 @@ def _home(variant, nav="home"):
 
 def test_flat_lists_every_link_and_has_no_dropdown():
     html = _home("flat")
-    for label in ("Variants", "Genes", "Diseases", "Drugs", "Sets", "About"):
+    for label in ("Variants", "Genes", "Diseases", "Drugs", "About"):
         assert f">{label}</a>" in html, label
     assert ">Method</a>" not in html          # Method is a section of About now
+    assert ">Sets</a>" not in html            # Sets is a button on the variant index
     assert "nav-dd" not in html
 
 
@@ -54,3 +55,13 @@ def test_the_site_is_named_atlas():
     assert "Sugi Variant" not in html
     # The <title> suffix uses the same name, so it cannot drift from the header.
     assert "<title>Sugi Atlas</title>" in html
+
+
+def test_the_variant_index_carries_the_sets_button(monkeypatch):
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(A, "_index", lambda: object())
+    monkeypatch.setattr(A.IX, "directory_genes", lambda conn: [])
+    html = TestClient(A.app).get("/genes").text
+    assert 'class="btn btn-ghost"' in html and 'href="/set"' in html
+    assert "Compare a set" in html
