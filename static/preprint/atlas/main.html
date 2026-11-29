@@ -1,0 +1,668 @@
+<!DOCTYPE html> 
+<html lang='en-US' xml:lang='en-US'> 
+<head><title>Sugi Atlas: A Comprehensive, Deterministic Biomedical Catalog from a Knowledge Graph for
+Humans and AI Agents</title> 
+<meta charset='utf-8' /> 
+<meta content='TeX4ht (https://tug.org/tex4ht/)' name='generator' /> 
+<meta content='width=device-width,initial-scale=1' name='viewport' /> 
+<link href='main.css' rel='stylesheet' type='text/css' /> 
+<meta content='main.tex' name='src' /> 
+</head><body>
+   <div class='maketitle'>
+                                                                                      
+                                                                                      
+                                                                                      
+                                                                                      
+
+<h2 class='titleHead'>Sugi Atlas: A Comprehensive, Deterministic Biomedical
+Catalog from a Knowledge Graph for Humans and AI Agents</h2>
+<div class='author'><span class='ecrm-1200'>Tamer Gür</span><br /><br />
+<span class='ecrm-1200'>Rottweil, Germany</span><br /><br />
+<span class='ecti-1200'>tamer@sugi.bio</span></div>
+<div class='date'><span class='ecrm-1200'>June 6, 2026</span></div>
+   </div>
+   <section class='abstract' role='doc-abstract'> 
+<h3 class='abstracttitle'>
+<span class='ecbx-1000'>Abstract</span>
+</h3>
+     <!-- l. 7 --><p class='noindent'><span class='ecrm-1000'>Biomedical knowledge is spread across hundreds of specialized databases, each with its own
+     identifiers, formats, and update cycles. Each is authoritative within its domain, yet most
+     research needs a connected view across them, so assembling a consolidated, current, and
+     trustworthy picture of any single gene, drug, or disease still takes considerable manual effort.
+     Such reference content is increasingly consumed not only by researchers but by AI agents,
+     raising the bar on how correct and how current it must be. Large language models can write
+     it, but doing so at the scale of an entire catalog is costly and carries a hallucination surface;
+     and even when grounded against authoritative data through a protocol such as MCP, the
+     path a model takes through a large graph varies between runs and models and is hard to
+     reproduce. We present Sugi Atlas, a comprehensive catalog of genes (together with their
+     protein products), drugs, and diseases built by deterministically mining BioBTree, a graph
+     that unifies around seventy primary databases into billions of cross-references. Rather than
+     let a model explore the graph at query time, Sugi Atlas traverses it along fixed query plans,
+     hundreds to thousands of chained graph queries per page, so the catalog is built the same way
+     on each run: every entity is covered at uniform breadth, every value comes straight from the
+     source data, and, for a given BioBTree snapshot, the whole corpus is reproducible. A curated
+     cross-entity mesh links the three corpora into one connected resource, so a relationship
+     recorded for a gene is navigable from the drug or disease it implicates. By consolidating
+     otherwise scattered data into one openly published, refreshable place, with a stable page
+     structure and schema.org records that ease programmatic use, Sugi Atlas offers researchers
+     and AI agents alike a grounded, current reference. Sugi Atlas comprises more than 52,000
+     pages and is openly available at </span><a class='url' href='https://sugi.bio/atlas/'><span class='ectt-1000'>https://sugi.bio/atlas/</span></a><span class='ecrm-1000'>.</span>
+</p>
+</section>
+                                                                                      
+                                                                                      
+   <h3 class='sectionHead' id='introduction'><span class='titlemark'>1   </span> <a id='x1-10001'></a>Introduction</h3>
+<!-- l. 8 --><p class='noindent'>Understanding a gene, a drug, or a disease means assembling facts that live in many different places.
+Genomic coordinates and transcripts sit in one database, reviewed protein products and their domains
+in another, variants and their clinical interpretations in a third, and drug targets, trials, and
+pharmacogenomics in still others, each with its own identifiers, formats, and release schedule. Building
+a complete picture of a single entity means visiting and reconciling a dozen such resources by hand,
+and because each is updated on its own cycle, any consolidated view begins to go stale the moment it
+is written down. Comprehensive, current, and trustworthy reference content for biomedical entities is
+therefore a challenge.
+</p><!-- l. 19 --><p class='indent'>   This content is increasingly read by machines as well as people. Large language models encode a
+substantial body of biomedical and clinical knowledge [<a id='x1-1001'></a><a href='#cite.0@singhal_large_2023'>1</a>] and have become a common interface for
+asking such questions, and a growing ecosystem of autonomous agents consumes biomedical reference
+data directly [<a id='x1-1002'></a><a href='#cite.0@kuehl_biocontextai_2025'>2</a>]. Both raise the bar on the same two properties: the content must be correct, and,
+because the data beneath it changes continually, current. An agent has even less scope than a person to
+notice when a fact is stale or wrong, so what it most needs from a reference is that the facts be
+grounded in authoritative data and kept up to date. Language models are an imperfect fit for
+producing such content at catalog scale. Generating deep reference content for an entire catalog
+with a model is costly, and that cost recurs each time the underlying data changes; models
+also retain a hallucination surface, producing plausible but unsupported statements [<a id='x1-1003'></a><a href='#cite.0@bai_hallucination_2025'>3</a>].
+Grounding a model against authoritative records, for instance through the Model Context
+Protocol [<a id='x1-1004'></a><a href='#cite.0@hou_model_2025'>4</a>], substantially mitigates fabrication, and in early prototyping we found that
+a model querying a biomedical graph through such an interface produces well-grounded
+results. It does not, however, yield a catalog: the traversal a model takes through a large
+graph varies from run to run and from model to model, so coverage is neither complete nor
+reproducible, and the per-entity cost makes rebuilding thousands of pages on every refresh
+impractical. This mode of access suits interactive, human-steered analysis of a single question,
+where follow-ups fill gaps, rather than the construction of a consistent, versioned reference
+catalog.
+</p><!-- l. 44 --><p class='indent'>   Several lines of work consolidate biomedical data so that it need not be gathered by hand each
+time. Per-entity reference resources aggregate many primary sources into a single summary page for
+each gene, drug, or disease [<a id='x1-1005'></a><a href='#cite.0@stelzer_genecards_2016'>5</a><a id='x1-1006'></a><a id='x1-1007'></a><a id='x1-1008'></a>–<a href='#cite.0@putman_monarch_2024'>8</a>]; integrated evidence platforms assemble and pre-score relationships
+within a domain, such as target-disease associations; and biomedical knowledge graphs encode entities
+and their relationships as networks for computational analysis. BioBTree [<a id='x1-1009'></a><a href='#cite.0@biobtree'>9</a>] addresses the integration
+layer itself, unifying around seventy primary databases into a single queryable graph with a
+chain-query syntax, and is engineered to re-ingest its sources efficiently so the graph stays current.
+These efforts resolve the fragmentation of the underlying data, but a gap remains for a reference layer
+built on top of such a graph: one that is at once comprehensive across genes, drugs, and diseases;
+deterministic, and therefore reproducible and inexpensive to refresh; and connected, linking those
+entities to one another, published openly in one place that researchers and AI agents can rely
+on.
+</p><!-- l. 60 --><p class='indent'>   We present Sugi Atlas, a comprehensive, openly published catalog of human genes, drugs, and
+diseases produced by deterministically mining BioBTree [<a href='#cite.0@biobtree'>9</a>], a biomedical graph database that
+integrates around seventy primary sources, spanning sequence, structure, expression, pathway, variant,
+disease, and pharmacology, through billions of cross-references, and stays current as those sources
+release updates. A pipeline first identifies the entities that constitute each corpus, then builds one page
+per entity by issuing hundreds to thousands of chained graph queries that traverse this network,
+each query resolving a specific set of source datasets; the query plans were drafted with
+model assistance and then expanded and fixed, so that mining runs deterministically and
+presents every entity at the same breadth. For a gene, the traversals assemble its molecular,
+structural, functional, and clinical profile, such as its transcripts and expression, protein
+                                                                                      
+                                                                                      
+products and structures, interactions and pathways, regulation, variants, and disease and drug
+associations, with analogous plans for drugs and diseases; relationships captured along the way are
+woven into a cross-entity mesh, so an association recorded for a gene is navigable from the
+drug or disease it implicates and is also emitted as machine-readable annotation for AI
+agents. The collected data is rendered into a markdown page per entity, and an integration
+test suite checks the built corpus for structural, linkage, and data-quality problems before
+publication; because the catalog is a deterministic function of BioBTree’s contents, it can be
+regenerated and refreshed as those sources are re-ingested. The catalog comprises more than
+52,000 pages (around 29,000 genes, 4,700 drugs, and 18,600 diseases). Section <a href='#braf-dabrafenib-and-melanoma-in-sugi-atlas'>3<!-- tex4ht:ref: sec:use-cases  --></a> presents
+example pages and the breadth of information they carry, and Figure <a href='#-overview-of-sugi-atlas-top-the-biobtree-biomedical-graph-integrating-around-seventy-primary-sources-grouped-here-into-representative-domains-into-a-densely-crossreferenced-network-middle-the-deterministic-pipeline-which-identifies-each-corpus-collects-every-entity-by-issuing-hundreds-to-thousands-of-fixed-chained-graph-queries-links-the-entities-into-a-crossentity-mesh-renders-one-markdown-page-per-entity-validates-the-built-corpus-and-publishes-it-bottom-the-published-catalog-of-gene-drug-and-disease-pages-linked-to-one-another-by-a-curated-crossentity-mesh-and-used-by-researchers-and-ai-agents'>1<!-- tex4ht:ref: fig:architecture  --></a> shows the overall
+pipeline.
+</p>
+   <figure class='figure' id='-overview-of-sugi-atlas-top-the-biobtree-biomedical-graph-integrating-around-seventy-primary-sources-grouped-here-into-representative-domains-into-a-densely-crossreferenced-network-middle-the-deterministic-pipeline-which-identifies-each-corpus-collects-every-entity-by-issuing-hundreds-to-thousands-of-fixed-chained-graph-queries-links-the-entities-into-a-crossentity-mesh-renders-one-markdown-page-per-entity-validates-the-built-corpus-and-publishes-it-bottom-the-published-catalog-of-gene-drug-and-disease-pages-linked-to-one-another-by-a-curated-crossentity-mesh-and-used-by-researchers-and-ai-agents'> 
+
+                                                                                      
+                                                                                      
+<a id='x1-1010r1'></a>
+                                                                                      
+                                                                                      
+<!-- l. 89 --><p class='noindent'><img alt='    chained graph queries
+GPPVDIsboReraaiDdeeunenotrsrendildeisetEhiaeaut g mneseixwnsgOiecatea &amp;npatesn&gt;fynrorgrsrysst&gt;eskrach &amp;es &amp; &amp;&amp;oda /s-dtetrs &amp;lt eowiorassicpchoadrnnnsntoilhegsuti tsrnninemieetgtyecutinis&gt; /stricercos&gt;sptuaattd:trclyratsetpyaioesnsest
+B∼EUBCCG(cCLRVPtrpsoSi7nnglMhOhuooieauaagtrpeuo0sieeinOE,nrlnnlbdveungB pemP,VNMEdplekdidlierctiTrbroFARarDBFruceaissesmpeucarimlt,Nea,OLOedstrthaeerretAea,ATcdb,,,ses ts e,aterHlOtoSPuU tehehn llolyGphMmNHbBo ItingaNa5ePPCE tDgitksbsoCF,,,OhRhsrays ciu,olSSTG,OemOop,aorRdCRWr,Nush qutmceef,PXIApC,aaaesSeDANShhMnlld ⋅qBGanEeSditoi beBHsygcitI pallerlio(onepgsnter oitnafyp c)ahrocscess- rsef,e 5re2n,c0es00+ pages)  ' src='main0x.svg' />
+</p>
+<figcaption class='caption'><span class='id'>Figure 1:  </span><span class='content'>Overview  of  Sugi  Atlas.  <span class='ecbx-1095'>Top:  </span>the  BioBTree  biomedical  graph,  integrating
+around  seventy  primary  sources  (grouped  here  into  representative  domains)  into  a  densely
+cross-referenced  network.  <span class='ecbx-1095'>Middle: </span>the  deterministic  pipeline,  which  identifies  each  corpus,
+collects every entity by issuing hundreds to thousands of fixed chained graph queries, links the
+entities into a cross-entity mesh, renders one markdown page per entity, validates the built
+corpus, and publishes it. <span class='ecbx-1095'>Bottom: </span>the published catalog of gene, drug, and disease pages, linked
+to one another by a curated cross-entity mesh and used by researchers and AI agents.</span></figcaption><!-- tex4ht:label?: x1-1010r1  -->
+                                                                                      
+                                                                                      
+   </figure>
+   <h3 class='sectionHead' id='methods'><span class='titlemark'>2   </span> <a id='x1-20002'></a>Methods</h3>
+<!-- l. 8 --><p class='noindent'>Sugi Atlas is built on the BioBTree knowledge graph [<a id='x1-2001'></a><a href='#cite.0@biobtree'>9</a>], consuming it through its API. It traverses the
+graph by <span class='ecti-1095'>chain queries</span>, which follow cross-reference edges from a starting record through a sequence of
+datasets, optionally filtering at a step, and return the records reached. Each page is assembled by
+issuing a fixed plan of such queries from one resolved entity. Because the plan is fixed in advance rather
+than chosen at query time, every entity of a type is traversed along the same chains and
+assembled the same way on each build, so coverage is uniform across the corpus and, for a given
+BioBTree snapshot, the build is reproducible. The pipeline (Figure <a href='#-overview-of-sugi-atlas-top-the-biobtree-biomedical-graph-integrating-around-seventy-primary-sources-grouped-here-into-representative-domains-into-a-densely-crossreferenced-network-middle-the-deterministic-pipeline-which-identifies-each-corpus-collects-every-entity-by-issuing-hundreds-to-thousands-of-fixed-chained-graph-queries-links-the-entities-into-a-crossentity-mesh-renders-one-markdown-page-per-entity-validates-the-built-corpus-and-publishes-it-bottom-the-published-catalog-of-gene-drug-and-disease-pages-linked-to-one-another-by-a-curated-crossentity-mesh-and-used-by-researchers-and-ai-agents'>1<!-- tex4ht:ref: fig:architecture  --></a>) identifies each corpus,
+collects every entity, links the entities to one another, renders each as a page, validates
+the result, and publishes the catalog; the following subsections describe these phases in
+turn.
+</p><!-- l. 20 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='identify-corpus'><span class='titlemark'>2.1   </span> <a id='x1-30002.1'></a>Identify corpus</h4>
+<!-- l. 22 --><p class='noindent'>Sugi Atlas is organised as three corpora, one page per entity: genes, drugs, and diseases. A page
+consolidates more than its title entity, so a gene page also profiles related content such as
+the gene’s protein products, variants, and disease and drug associations; how each page is
+assembled is described in the steps that follow. The first step is to fix which entities each corpus
+contains.
+</p><!-- l. 28 --><p class='indent'>   Each corpus is seeded by stable identifier rather than by name, drawing on the BioBTree-ingested
+source that defines its entity type. Every BioBTree entry is keyed by a unique, stable identifier that
+addresses it precisely; a name, though searchable, can match a related entry rather than the intended
+one, so seeding by identifier pins each entity exactly.
+</p><!-- l. 34 --><p class='indent'>   Genes are the complete HGNC catalogue. Each gene page is keyed by its HGNC symbol and
+resolves through HGNC, so that catalogue serves as both the complete and the canonical gene corpus;
+a locus with no approved symbol is not included.
+</p><!-- l. 38 --><p class='indent'>   Diseases are drawn from Mondo and seeded by Mondo identifier, since name resolution is unreliable
+for diseases: a search for <span class='ecti-1095'>cardiomyopathy</span>, for instance, returns a specific dilated-cardiomyopathy
+subtype rather than the umbrella term. A Mondo term is admitted if it carries at least one
+disease-relevant evidence cross-reference, such as a curated gene-disease validity record, a
+clinical or somatic-cancer annotation, a genome-wide or variant association, or a clinical trial.
+Terms carrying none, together with the disease-characteristic qualifier subtree and the
+non-human and veterinary subtrees, are dropped, restricting the corpus to evidenced human
+disease.
+</p><!-- l. 48 --><p class='indent'>   Drugs are drawn from ChEMBL and likewise seeded by identifier: ChEMBL holds far more
+experimental compounds than approved drugs, many without a recognised name, so a name match is
+especially unreliable here. The seed is the set of molecules that are approved or in late-stage (phase 3)
+clinical development; from it we remove non-therapeutic reagents and salt-form children whose parent
+compound is already present.
+</p><!-- l. 55 --><p class='indent'>   Together, the three seed lists define the full corpus, one page per admitted entity: 29,337 genes,
+18,616 diseases, and 4,701 drugs (Table <a href='#-corpus-scale-pages-by-entity-type-in-the-full-build'>1<!-- tex4ht:ref: tab:scale  --></a>).
+</p>
+   <div class='table'>
+                                                                                      
+                                                                                      
+<!-- l. 58 --><p class='indent' id='-corpus-scale-pages-by-entity-type-in-the-full-build'>   <a id='x1-3001r1'></a></p><figure class='float'>
+                                                                                      
+                                                                                      
+<figcaption class='caption'><span class='id'>Table 1: </span><span class='content'>Corpus scale: pages by entity type in the full build.</span></figcaption><!-- tex4ht:label?: x1-3001r1  -->
+<div class='tabular'>
+ <table class='tabular' id='TBL-1'><colgroup id='TBL-1-1g'><col id='TBL-1-1' /><col id='TBL-1-2' /><col id='TBL-1-3' /></colgroup><tr id='TBL-1-1-' style='vertical-align:baseline;'><td class='td11' id='TBL-1-1-1' style='white-space:nowrap; text-align:left;'> <span class='ecbx-1095'>Entity type </span></td><td class='td11' id='TBL-1-1-2' style='white-space:nowrap; text-align:right;'> <span class='ecbx-1095'>Pages </span></td><td class='td11' id='TBL-1-1-3' style='white-space:nowrap; text-align:right;'> <span class='ecbx-1095'>Share </span></td>
+</tr><tr id='TBL-1-2-' style='vertical-align:baseline;'><td class='td11' id='TBL-1-2-1' style='white-space:nowrap; text-align:left;'> Genes            </td><td class='td11' id='TBL-1-2-2' style='white-space:nowrap; text-align:right;'> 29,337  </td><td class='td11' id='TBL-1-2-3' style='white-space:nowrap; text-align:right;'> 55.7%  </td>
+</tr><tr id='TBL-1-3-' style='vertical-align:baseline;'><td class='td11' id='TBL-1-3-1' style='white-space:nowrap; text-align:left;'> Diseases         </td><td class='td11' id='TBL-1-3-2' style='white-space:nowrap; text-align:right;'> 18,616  </td><td class='td11' id='TBL-1-3-3' style='white-space:nowrap; text-align:right;'> 35.4%  </td>
+</tr><tr id='TBL-1-4-' style='vertical-align:baseline;'><td class='td11' id='TBL-1-4-1' style='white-space:nowrap; text-align:left;'> Drugs            </td><td class='td11' id='TBL-1-4-2' style='white-space:nowrap; text-align:right;'>  4,701  </td><td class='td11' id='TBL-1-4-3' style='white-space:nowrap; text-align:right;'>  8.9%  </td>
+
+</tr><tr id='TBL-1-5-' style='vertical-align:baseline;'><td class='td11' id='TBL-1-5-1' style='white-space:nowrap; text-align:left;'> Total             </td><td class='td11' id='TBL-1-5-2' style='white-space:nowrap; text-align:right;'> 52,654  </td><td class='td11' id='TBL-1-5-3' style='white-space:nowrap; text-align:right;'>     —  </td>
+
+</tr></table>                                                                     </div>
+                                                                                      
+                                                                                      
+   </figure>
+   </div>
+   <h4 class='subsectionHead' id='collect-content'><span class='titlemark'>2.2   </span> <a id='x1-40002.2'></a>Collect content</h4>
+<!-- l. 77 --><p class='noindent'>Collection turns each entity from the identified corpora into a page. The entity’s identifier is first
+resolved to a single canonical record, the anchor, which every section of its page then shares, so the
+same identifier is not looked up again for each section. An identifier that resolves to nothing is recorded
+and skipped rather than aborting the build.
+</p><!-- l. 83 --><p class='indent'>   A page is organised into sections, each grouping related information under a heading, often with
+subsections: a gene’s <span class='ecti-1095'>Gene structure </span>section, for example, holds subsections such as transcripts,
+expression profiles, and regulation. These sections are curated to read like a structured reference entry,
+and every entity of a type is organised the same way. Each section is populated by its own chain
+queries, issued from the anchor. Because the anchor fixes the entity’s identifier, the records related to it
+are reached directly across the graph, so a section that needs an exact count, for example the number
+of ClinVar variants in each clinical-significance class, or of interaction partners or pathway
+memberships, reads that total directly rather than reconstructing it record by record. These steps
+apply to genes, diseases, and drugs alike; what differs is the query plan each entity type
+follows.
+</p><!-- l. 96 --><p class='noindent'>
+</p>
+   <h5 class='likesubsubsectionHead' id='gene-content-mining'><a id='x1-5000'></a>Gene content mining</h5>
+<!-- l. 98 --><p class='noindent'>A gene is described together with its protein products, in sections spanning its structure, protein,
+function, clinical, and pharmacology data. Most of this content is reached from two hubs in the graph:
+UniProt, for the protein and its structure, function, and drug targets, and Ensembl, for genomic and
+expression data, while HGNC carries the direct clinical, regulatory, and functional-genomics
+links. Figure <a href='#-mining-one-gene-page-each-node-is-a-biobtree-dataset-the-figure-shows-the-full-set-of-content-datasets-a-gene-page-queries-fanned-from-the-resolved-gene-anchor-here-tp-via-hgnc-an-edge-indicates-the-section-a-dataset-feeds-rather-than-a-literal-single-hop-multihop-chains-parent-ontologies-and-the-collector-that-reaches-a-dataset-are-folded-into-one-edge-some-steps-filter-for-example-ensemblrefseqismaneselecttruetranscript-for-the-canonical-transcript'>2<!-- tex4ht:ref: fig:chains  --></a> traces these chains for TP53. Where a gene encodes more than one protein
+product, the union across products is taken so that no product’s domains, structures, or
+pathway memberships are dropped. A non-coding gene often overlaps a protein-coding gene on
+the genome; variants and disease associations tied to that shared position belong to the
+coding gene, so they are not carried onto the non-coding gene’s page as if they were its
+own.
+</p><!-- l. 109 --><p class='indent'>   A gene page also reports a functional readout of its neighbourhood: the Reactome pathways and
+Gene Ontology processes over-represented among the gene’s physical interaction partners,
+by the same over-representation test, restricted to gene sets of between fifteen and five
+hundred members and ranked by fold enrichment. Because an interactome is biased toward
+well-studied proteins, this is offered as themes rather than proof; a gene with too few partners
+carries no enrichment, and a promiscuous hub yields a diffuse signal rather than a sharp
+one.
+</p><!-- l. 117 --><p class='noindent'>
+</p>
+   <h5 class='likesubsubsectionHead' id='disease-content-mining'><a id='x1-6000'></a>Disease content mining</h5>
+<!-- l. 119 --><p class='noindent'>A disease page covers a disease’s clinical features, genetics and variants, associated genes and proteins,
+function, therapeutics, and clinical trials, together with its place in the disease ontology. Most of its
+molecular content is not read from the disease directly but assembled from the genes associated with it:
+the disease is resolved to a cohort of associated genes, over which the gene query plan is re-applied
+(Figure <a href='#-mining-one-disease-page-a-disease-anchors-at-a-single-mondo-node-carrying-its-direct-diseaselevel-evidence-federated-identifiers-gwas-clinvar-civic-clinical-trials-and-orphanet-phenotypes-its-molecular-depth-comes-from-the-associatedgene-cohort-assembled-through-four-evidence-routes-mondogwasgenccclinvarcivicevidencehgnc-a-profiled-track-mined-with-the-full-gene-plan-of-figureref-figchains-and-shown-per-gene-and-a-larger-aggregate-track-used-only-for-the-cohortlevel-analyses'>3<!-- tex4ht:ref: fig:disease  --></a>).
+                                                                                      
+                                                                                      
+</p><!-- l. 126 --><p class='indent'>   This cohort is the union of several typed, curated evidence routes (genome-wide association,
+curated gene-disease validity, germline variants, and somatic evidence), with each gene ranked by the
+number of routes in which it appears. Two cohorts are drawn from the ranked list. A <span class='ecti-1095'>profiled </span>cohort of
+roughly seventy-five genes is mined with the full gene query plan and reported per gene, an evidence
+floor retaining every curated or multi-route gene before the ranked remainder fills the rest; because
+that plan is re-issued for each profiled gene, it is what makes a disease page a matter of thousands of
+graph queries rather than the hundreds a gene requires. A larger <span class='ecti-1095'>aggregate </span>cohort of roughly two
+hundred and fifty genes is queried with only the one or two chains each cohort-level statistic requires
+(pathway enrichment, for example, via <span class='ectt-1095'>&gt;&gt;hgnc&gt;&gt;ensembl&gt;&gt;reactome</span>), so that enrichment and
+druggability are computed over a broader set without enlarging the per-gene tables or the build.
+Pathway and Gene Ontology enrichment is reported as a statistical over-representation
+test, a hypergeometric test against a genome-wide background with Benjamini-Hochberg
+false-discovery-rate control, so the cohort’s significantly enriched terms are surfaced rather than the
+largest generic categories; the background is fixed per BioBTree release, keeping the result
+deterministic.
+</p><!-- l. 144 --><p class='indent'>   Because a disease’s molecular content comes from this cohort, its depth varies with how
+gene-defined the disease is (Table <a href='#-disease-content-depth-how-much-content-resolves-per-disease-page'>2<!-- tex4ht:ref: tab:depth  --></a>). About 55% of diseases are gene-defined, such as cancers and
+Mendelian disorders, and carry the full molecular sections. About 20% resolve no cohort, such as
+antibody-mediated, autoimmune, or idiopathic conditions; these still present their clinical
+features, genome-wide susceptibility, and trials, while their molecular sections are shown as
+an explicit “no data” state rather than inferred from elsewhere. The remaining 25% are
+understudied terms reported with identifiers and ontology context only. Even these thin
+pages are not isolated: because annotation in a disease ontology concentrates on broader
+terms, each disease is placed within its Mondo neighbourhood, a path of broader ancestors
+with the parent term, sibling subtypes, and its own subtypes, so that a sparsely annotated
+page resolves toward the richer terms around it rather than inheriting their evidence as its
+own.
+</p>
+   <div class='table'>
+                                                                                      
+                                                                                      
+<!-- l. 158 --><p class='indent' id='-disease-content-depth-how-much-content-resolves-per-disease-page'>   <a id='x1-6001r2'></a></p><figure class='float'>
+                                                                                      
+                                                                                      
+<figcaption class='caption'><span class='id'>Table 2: </span><span class='content'>Disease content depth: how much content resolves per disease page.</span></figcaption><!-- tex4ht:label?: x1-6001r2  -->
+<div class='tabular'>
+ <table class='tabular' id='TBL-2'><colgroup id='TBL-2-1g'><col id='TBL-2-1' /><col id='TBL-2-2' /><col id='TBL-2-3' /></colgroup><tr id='TBL-2-1-' style='vertical-align:baseline;'><td class='td11' id='TBL-2-1-1' style='white-space:nowrap; text-align:left;'> <span class='ecbx-1095'>Disease page                                                   </span></td><td class='td11' id='TBL-2-1-2' style='white-space:nowrap; text-align:right;'> <span class='ecbx-1095'>Pages </span></td><td class='td11' id='TBL-2-1-3' style='white-space:nowrap; text-align:right;'> <span class='ecbx-1095'>Share </span></td>
+</tr><tr id='TBL-2-2-' style='vertical-align:baseline;'><td class='td11' id='TBL-2-2-1' style='white-space:nowrap; text-align:left;'> Rich (associated-gene cohort, full molecular sections)          </td><td class='td11' id='TBL-2-2-2' style='white-space:nowrap; text-align:right;'> 10,267  </td><td class='td11' id='TBL-2-2-3' style='white-space:nowrap; text-align:right;'>   55%  </td>
+</tr><tr id='TBL-2-3-' style='vertical-align:baseline;'><td class='td11' id='TBL-2-3-1' style='white-space:nowrap; text-align:left;'> Clinical / genetic only (no cohort; e.g. antibody-mediated)  </td><td class='td11' id='TBL-2-3-2' style='white-space:nowrap; text-align:right;'>  3,748  </td><td class='td11' id='TBL-2-3-3' style='white-space:nowrap; text-align:right;'>   20%  </td>
+</tr><tr id='TBL-2-4-' style='vertical-align:baseline;'><td class='td11' id='TBL-2-4-1' style='white-space:nowrap; text-align:left;'> Thin (identifiers + ontology family only)                          </td><td class='td11' id='TBL-2-4-2' style='white-space:nowrap; text-align:right;'>  4,601  </td><td class='td11' id='TBL-2-4-3' style='white-space:nowrap; text-align:right;'>   25%  </td>
+
+</tr></table>                            </div>
+                                                                                      
+                                                                                      
+   </figure>
+   </div>
+   <h5 class='likesubsubsectionHead' id='drug-content-mining'><a id='x1-7000'></a>Drug content mining</h5>
+<!-- l. 175 --><p class='noindent'>A drug page covers a drug’s targets, indications, clinical trials, clinical evidence, and pharmacology.
+The step that most shapes it is target selection: primary targets are restricted to the mechanism
+targets curated by the Guide to Pharmacology, reached through a curated chain (ChEMBL molecule
+<span class='cmsy-10x-x-109'>→ </span>GtoPdb ligand <span class='cmsy-10x-x-109'>→ </span>interaction <span class='cmsy-10x-x-109'>→ </span>target <span class='cmsy-10x-x-109'>→ </span>UniProt <span class='cmsy-10x-x-109'>→ </span>HGNC) that resolves to a gene and carries an
+action and an affinity (Figure <a href='#-mining-one-drug-page-a-drug-anchors-at-its-chembl-molecule-with-chemistry-and-classification-resolved-through-pubchem-and-chebi-its-targets-are-reached-through-a-curated-chain-gtopdbligandgtopdbinteractiongtopdbuniprothgnc-that-lands-on-atlas-gene-pages-and-carries-each-interactions-action-and-affinity-with-the-broad-chembl-bioactivity-set-kept-as-a-separate-secondary-branch-the-target-genes-seed-a-small-pathway-fan-reactome-go-and-the-search-for-related-molecules-indications-crosswalk-efomesh-to-mondo-to-atlas-disease-pages-and-clinical-trials-civic-evidence-pharmgkb-dosing-and-patent-families-complete-the-page-colours-are-as-in-figureref-figchains-with-chemistry-added'>4<!-- tex4ht:ref: fig:drug  --></a>). The much larger set of ChEMBL bioactivity measurements is kept
+separately as a labelled secondary signal and never promoted to a target, so that an assay hit is not
+mistaken for a mechanism of action and a drug does not appear to target proteins it merely binds in an
+assay. Indications are mapped to the corresponding disease pages, and clinical trials and curated
+clinical evidence are reported alongside. ChEMBL is the primary source throughout; PubChem
+supplements it, contributing related molecules, the approved drugs that act on the same
+targets.
+</p><!-- l. 189 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='link-entities'><span class='titlemark'>2.3   </span> <a id='x1-80002.3'></a>Link entities</h4>
+<!-- l. 191 --><p class='noindent'>Collection treats each entity independently; linking is the step that connects them, weaving the three
+corpora into a cross-entity mesh. A curated relationship recorded on one page, such as a drug’s target
+or a disease’s associated gene, is inverted into a matching link on the page it refers to, so that a
+relationship recorded once is navigable from both ends. A single function performs every inversion, so
+that the human-readable links, the structured-data cross-references, and the reverse index remain
+mutually consistent, and it runs only after the full set of pages is known, so that every link resolves to
+a page that exists. Only curated relationships are inverted, each labelled by the relationship as read
+from the target’s end, so that a gene that is a biomarker for a drug is not recorded as a target of
+it.
+</p><!-- l. 202 --><p class='indent'>   A second relationship is constructed in the same pass. The diseases for which a drug is indicated
+are recorded on the drug side, in ChEMBL; inverting them yields, for each disease, the drugs indicated
+directly for it, tiered by development stage: approved and late-stage (phase 3) indications as
+established uses, phase-2 candidates separately as investigational, and earlier stages omitted. Because
+this relationship does not pass through the gene cohort, it provides registered therapeutics even for
+diseases that resolve no cohort; in the current build, 1,623 diseases (9%) carry at least one such
+directly indicated drug. Its scope is registration: a use that is not a recorded indication,
+such as an off-label treatment, does not appear, and the graph records no link between an
+autoantibody and its antigen, so such connections remain explicit absences rather than
+inferences.
+</p><!-- l. 214 --><p class='indent'>   Finally, each entity is assigned an evidence score: a percentile rank, within its own
+entity type, under a composite that weights curated and clinical evidence above broad
+or readily inflated counts. The percentile requires the corpus-wide distribution, so it is
+computed in this same pass; linking and scoring together form the one step that runs over the
+complete corpus, between the parallel collection of entities and the parallel rendering of their
+pages.
+</p><!-- l. 221 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='render-pages'><span class='titlemark'>2.4   </span> <a id='x1-90002.4'></a>Render pages</h4>
+                                                                                      
+                                                                                      
+<!-- l. 223 --><p class='noindent'>Every page of a type presents the same canonical sequence of top-level sections, in a fixed order, each
+under a stable anchor identifier. A section for which no data resolves is shown as an explicit “no data”
+state rather than omitted, so that every page of a type has identical structure and a deep link to any
+section resolves on every page. Where a section would instead list a great many records, the
+page shows the top-ranked entries rather than the full set; this is a current limitation, the
+complete list remaining reachable through the BioBTree API, and surfacing more of it within
+the page is planned for future releases. These anchor identifiers are treated as a stable
+interface, since external references and the page’s own structured metadata depend on
+them.
+</p><!-- l. 234 --><p class='indent'>   Beyond its sections, each page carries a one-sentence description and a short list of headline facts,
+both composed by template from the collected values. Every element of a page is produced in this way,
+by deterministic composition from the record’s data; no part of a page is generated by a language
+model. Each page is written as a Markdown document with a machine-readable metadata header
+and carries a schema.org record (a <span class='ectt-1095'>Gene</span>, <span class='ectt-1095'>Drug</span>, or <span class='ectt-1095'>MedicalCondition</span>) whose federated
+cross-references allow a consumer to judge whether two records denote the same entity. Where a gene
+encodes more than one protein product, each protein is also carried as an individually
+addressable typed node, so that a consumer may refer to a specific product rather than the gene
+alone.
+</p><!-- l. 245 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='validate-and-publish'><span class='titlemark'>2.5   </span> <a id='x1-100002.5'></a>Validate and publish</h4>
+<!-- l. 247 --><p class='noindent' id='introduction'>Validation is layered, and begins upstream: BioBTree re-runs over a thousand test cases on every
+release to check the integrity of the underlying data and its cross-references [<a id='x1-10001'></a><a href='#cite.0@biobtree'>9</a>]. On top of that, Sugi
+Atlas validates its own build at two scales. At the level of the individual entity, each freshly collected
+record is compared against a stored snapshot from the previous build, and a regression, such as a
+populated field falling empty or a count collapsing, is flagged rather than published silently. At the
+level of the whole corpus, a suite of 180 unit tests covers the renderers, the evidence and percentile
+logic, the declarative leads, and the structured-data builders, while 47 integration checks run over the
+entire corpus rather than a sample, verifying the rendered output against the frozen page contract, the
+integrity of the cross-entity mesh (no link without a target, and every inverted link resolving
+to a page that exists), the validity of the structured metadata, and a set of data-quality
+invariants: no numeric artefacts, no unescaped markup, no duplicated rows, and no raw
+ontology identifier shown where a label belongs. All checks pass over the full 52,654-page
+build. The validated corpus is then published as a single open collection of gene, drug, and
+disease pages linked by the cross-entity mesh, and regenerated in full as BioBTree re-ingests
+its sources, so its currency tracks the underlying databases rather than a manual release
+cycle.
+</p>
+   <figure class='figure' id='-mining-one-gene-page-each-node-is-a-biobtree-dataset-the-figure-shows-the-full-set-of-content-datasets-a-gene-page-queries-fanned-from-the-resolved-gene-anchor-here-tp-via-hgnc-an-edge-indicates-the-section-a-dataset-feeds-rather-than-a-literal-single-hop-multihop-chains-parent-ontologies-and-the-collector-that-reaches-a-dataset-are-folded-into-one-edge-some-steps-filter-for-example-ensemblrefseqismaneselecttruetranscript-for-the-canonical-transcript'> 
+
+                                                                                      
+                                                                                      
+<a id='x1-10002r2'></a>
+                                                                                      
+                                                                                      
+<!-- l. 269 --><p class='noindent'><img alt='MTHUENROCGGCCinDCdInPPABAEDSInBSRGMRCRTBFSJmGdMCvGCmBCASHOMEPCCPCSGiPGnnCNMlieWoIVteliotfaDlpRnSITtioIGeOShhteragACAiebOliathoinhaclppPreFhTliuaceun5NiPseBAInVnCAlleiOpMnsermBhEtiMARAGNacigeaEarfSneeNESPRneSNNnlidoPEledEtihlicOphSOarDnbCtllorei3CrmIcMaCScCGaGagPaNbo2MINctROtoDMgeqscTxADRPDGidMcinMvaeaHmichivsCnotbGenrTenpeneroFoDdOGIRmBBetrOpRBIOentybBulgBityMAnGaleitauhEgletRlAieNDeLipMAFLeDLisIetKTmyrMneraIdsDts5tBseBriusBllanalLossesne gene page (TP53 )   ' src='main1x.svg' />
+</p>
+<figcaption class='caption'><span class='id'>Figure 2: </span><span class='content'><span class='ecbx-1095'>Mining one gene page. </span>Each node is a BioBTree dataset; the figure shows the full
+set of content datasets a gene page queries, fanned from the resolved gene anchor (here TP53, via
+HGNC). An edge indicates the section a dataset feeds rather than a literal single hop: multi-hop
+chains, parent ontologies, and the collector that reaches a dataset are folded into one edge.
+Some steps filter, for example <span class='ectt-1095'>&gt;&gt;ensembl&gt;&gt;refseq[is_mane_select==true]&gt;&gt;transcript </span>for
+the canonical transcript.</span></figcaption><!-- tex4ht:label?: x1-10002r2  -->
+                                                                                      
+                                                                                      
+   </figure>
+   <figure class='figure' id='-mining-one-disease-page-a-disease-anchors-at-a-single-mondo-node-carrying-its-direct-diseaselevel-evidence-federated-identifiers-gwas-clinvar-civic-clinical-trials-and-orphanet-phenotypes-its-molecular-depth-comes-from-the-associatedgene-cohort-assembled-through-four-evidence-routes-mondogwasgenccclinvarcivicevidencehgnc-a-profiled-track-mined-with-the-full-gene-plan-of-figureref-figchains-and-shown-per-gene-and-a-larger-aggregate-track-used-only-for-the-cohortlevel-analyses'> 
+
+                                                                                      
+                                                                                      
+<a id='x1-10003r3'></a>
+                                                                                      
+                                                                                      
+<!-- l. 395 --><p class='noindent'><img alt='4 evidence routes:
+CCpGhRhaWbEaEthArMnkpeMwSeBerBaaLd- gLyst ae⋅snen Gsoerec ticniaabhCtlmCeesed,n⋅t,
+McMEMOOUGGCCCHdgPfHeAsHRfaGPEPiaOFeMrBWelIlPbmeruGxgeGeCugerxanrNOSIpEAninVinOSonollNpgleNatalillgnopthicDHMhRSCViiNleesfiCrercCcrn preoterewninOaOCaCcaPclgsettogdrVlagminsagonNrlu(1eensigemetuanaicssioymetTle0deoadegrtes&amp;nsari0 cnt cg ⋅ os&amp;&amp;oas–op,ehab Cntinls1hla st caiIlrurnte0onroiliVyceger0ruhntyituuad0st(ctosCrelacti)Fur otiiosigretnone.slays2)e page (breast carcinoma )   ' src='main2x.svg' />
+</p>
+<figcaption class='caption'><span class='id'>Figure 3: </span><span class='content'><span class='ecbx-1095'>Mining one disease page. </span>A disease anchors at a single Mondo node carrying its
+direct disease-level evidence (federated identifiers, GWAS, ClinVar, CIViC, clinical trials, and
+Orphanet phenotypes). Its molecular depth comes from the associated-gene cohort, assembled
+through four evidence routes (<span class='ectt-1095'>&gt;&gt;mondo&gt;&gt;{gwas,gencc,clinvar,civic_evidence}&gt;&gt;hgnc</span>):  a
+profiled track, mined with the full gene plan of Figure <a href='#-mining-one-gene-page-each-node-is-a-biobtree-dataset-the-figure-shows-the-full-set-of-content-datasets-a-gene-page-queries-fanned-from-the-resolved-gene-anchor-here-tp-via-hgnc-an-edge-indicates-the-section-a-dataset-feeds-rather-than-a-literal-single-hop-multihop-chains-parent-ontologies-and-the-collector-that-reaches-a-dataset-are-folded-into-one-edge-some-steps-filter-for-example-ensemblrefseqismaneselecttruetranscript-for-the-canonical-transcript'>2<!-- tex4ht:ref: fig:chains  --></a> and shown per gene, and a larger
+aggregate track used only for the cohort-level analyses.</span></figcaption><!-- tex4ht:label?: x1-10003r3  -->
+                                                                                      
+                                                                                      
+   </figure>
+   <figure class='figure' id='-mining-one-drug-page-a-drug-anchors-at-its-chembl-molecule-with-chemistry-and-classification-resolved-through-pubchem-and-chebi-its-targets-are-reached-through-a-curated-chain-gtopdbligandgtopdbinteractiongtopdbuniprothgnc-that-lands-on-atlas-gene-pages-and-carries-each-interactions-action-and-affinity-with-the-broad-chembl-bioactivity-set-kept-as-a-separate-secondary-branch-the-target-genes-seed-a-small-pathway-fan-reactome-go-and-the-search-for-related-molecules-indications-crosswalk-efomesh-to-mondo-to-atlas-disease-pages-and-clinical-trials-civic-evidence-pharmgkb-dosing-and-patent-families-complete-the-page-colours-are-as-in-figureref-figchains-with-chemistry-added'> 
+
+                                                                                      
+                                                                                      
+<a id='x1-10004r4'></a>
+                                                                                      
+                                                                                      
+<!-- l. 503 --><p class='noindent'><img alt='CsPGPCChahtGurhhEltaotAbeEEM/rPotClaMMABpamdPlhtBBtLrGbdaseedLLlaeKbmsnBt:
+MIPCSPciUHDgERGmsEMMdCCCPGPDDCFdimmenuhuhulnnGeeneOaoeaFeOilIhreairauanaotbEragurigteiNpnsaclcotacOSNseiVeontseunnsitlrCBeriaarPCMeectienrtiHDaniimteohwagccthnieyhICmdtendara pmtvcudgvOscCisinmaseserioedgncu fiehGeldctopabomitlaetitealtrsicyeniblemEKin tiotgleyery pTy&amp;ssva=eldMBeanessy:ariidlgosBrggeastenelinnLebislsrucnoketocems cactui odhatrecsuriivtunit tg (yod oprutaghegre→ At(glienasmea)enttiitnyi pba)ges  ' src='main3x.svg' />
+</p>
+<figcaption class='caption'><span class='id'>Figure 4: </span><span class='content'><span class='ecbx-1095'>Mining one drug page. </span>A drug anchors at its <span class='eccc1095-'><span class='small-caps'>ChEMBL</span> </span>molecule, with chemistry
+and classification resolved through PubChem and ChEBI. Its targets are reached through a
+curated chain (<span class='ectt-1095'>&gt;&gt;gtopdb_ligand&gt;&gt;gtopdb_interaction&gt;&gt;gtopdb&gt;&gt;uniprot&gt;&gt;hgnc</span>) that lands
+on Atlas gene pages and carries each interaction’s action and affinity, with the broad ChEMBL
+bioactivity set kept as a separate secondary branch. The target genes seed a small pathway fan
+(Reactome, GO) and the search for related molecules; indications cross-walk (EFO/MeSH to
+MONDO) to Atlas disease pages, and clinical trials, CIViC evidence, PharmGKB dosing, and
+patent families complete the page. Colours are as in Figure <a href='#-mining-one-gene-page-each-node-is-a-biobtree-dataset-the-figure-shows-the-full-set-of-content-datasets-a-gene-page-queries-fanned-from-the-resolved-gene-anchor-here-tp-via-hgnc-an-edge-indicates-the-section-a-dataset-feeds-rather-than-a-literal-single-hop-multihop-chains-parent-ontologies-and-the-collector-that-reaches-a-dataset-are-folded-into-one-edge-some-steps-filter-for-example-ensemblrefseqismaneselecttruetranscript-for-the-canonical-transcript'>2<!-- tex4ht:ref: fig:chains  --></a>, with chemistry added.</span></figcaption><!-- tex4ht:label?: x1-10004r4  -->
+                                                                                      
+                                                                                      
+   </figure>
+   <h3 class='sectionHead' id='braf-dabrafenib-and-melanoma-in-sugi-atlas'><span class='titlemark'>3   </span> <a id='x1-110003'></a>BRAF, Dabrafenib, and Melanoma in Sugi Atlas</h3>
+<!-- l. 8 --><p class='noindent'>We illustrate the catalog, and the cross-entity mesh that connects it, through one connected example:
+the gene <span class='ecti-1095'>BRAF</span>, the drug dabrafenib, and the disease melanoma. The three form a single
+precision-oncology thread, the activating BRAF V600E mutation, the BRAF inhibitors
+developed against it, and the melanoma in which they are used, so the same relationship
+can be entered from any of the three pages. Every other gene, drug, and disease in Sugi
+Atlas follows the same page contract; this thread is a representative slice, not a special
+case.
+</p><!-- l. 16 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='the-gene-page-braf'><span class='titlemark'>3.1   </span> <a id='x1-120003.1'></a>The gene page: BRAF</h4>
+<!-- l. 19 --><p class='noindent'>The BRAF page opens with a deterministic lead sentence assembled from the collected fields: <span class='ecti-1095'>BRAF</span>
+(HGNC:1097) is a protein-coding gene on chromosome 7q34 encoding the serine/threonine-protein
+kinase B-raf (UniProt P15056), a RAF-family kinase in the MAPK/ERK pathway, and the top curated
+precision-oncology verdict is stated in the same sentence, that BRAF V600E confers sensitivity to a
+dabrafenib/trametinib regimen at CIViC evidence level A. An at-a-glance digest then gives the figures
+a reader checks first, each an exact count read from BioBTree rather than an estimate: 1,561 ClinVar
+variants (60 pathogenic, 39 likely-pathogenic), 391 HPO phenotypes, 10 GWAS associations, the
+MANE-Select transcript <span class='ectt-1095'>NM_004333</span>, and an intOGen cancer-driver call (activating, across 28 cancer
+types).
+</p><!-- l. 31 --><p class='indent'>   Below the summary the page lays out the eight canonical zones common to every gene page. The
+Disease and clinical zone carries the curated cancer interpretation in full, including the
+CIViC narrative that distinguishes the three classes of oncogenic BRAF mutation: the
+RAS-independent V600 mutants that signal as monomers and respond to current RAF
+inhibitors, the class-2 mutants that signal as constitutive dimers and resist vemurafenib, and the
+RAS-dependent class-3 mutants with low kinase activity. The same zone gives the ClinVar
+breakdown by clinical significance, AlphaMissense pathogenicity scored on the canonical
+transcript, and SpliceAI predictions. The Protein zone gives the reviewed product’s domains and
+experimental and predicted structures; the Gene structure zone its transcripts, expression, and
+regulation.
+</p><!-- l. 43 --><p class='indent'>   The Drugs and pharmacology zone is where the thread to the rest of the catalog begins. It tables
+the molecules with BRAF bioactivity by development phase and, separately, the curated CIViC
+evidence as drug-variant-indication triples ranked by evidence level: BRAF V600E with vemurafenib or
+dabrafenib in melanoma, with encorafenib plus cetuximab in colorectal cancer, and with a dabrafenib
+plus trametinib regimen in several gliomas and in anaplastic thyroid carcinoma. Each therapy and each
+indication is a link to its own Atlas page. The Related Atlas pages block then summarises the curated
+cross-entity edges for the gene: the diseases it is associated with, the drugs that target
+it, and, kept separate, the drugs for which BRAF is only a biomarker. The page is at 
+<a class='url' href='https://sugi.bio/atlas/gene/BRAF/'><span class='ectt-1095'>https://sugi.bio/atlas/gene/BRAF/</span></a>.
+</p><!-- l. 55 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='the-drug-page-dabrafenib'><span class='titlemark'>3.2   </span> <a id='x1-130003.2'></a>The drug page: dabrafenib</h4>
+<!-- l. 58 --><p class='noindent'>Dabrafenib is one of the BRAF inhibitors the gene page points to. Its page is anchored at a ChEMBL
+                                                                                      
+                                                                                      
+molecule id and leads, again deterministically, with an approved small-molecule antineoplastic agent
+(ATC L01EC02) that targets BRAF and is recorded against 22 indications, and the lead names its
+precision-oncology evidence directly: CIViC clinical evidence for 75 variant-indication associations, for
+example BRAF V600E in melanoma.
+</p><!-- l. 65 --><p class='indent'>   The Targets zone is where the drug page’s central discipline shows. Its primary table lists
+only the GtoPdb-curated mechanism target, BRAF, resolved to its Atlas gene page and
+annotated with the curated action (inhibition), the affinity (pAffinity 8.49), and the DepMap
+cancer-dependency signal. The broader, assay-derived ChEMBL bioactivity set, 55 targets here,
+is reported separately as a count and a sample and is never promoted to a mechanism
+target, because that promiscuous cloud would otherwise make a kinase inhibitor appear to
+“target” unrelated proteins. The Indications zone cross-walks the labelled uses to MONDO
+and EFO so each links to its Atlas disease page (melanoma and metastatic melanoma,
+several thyroid carcinomas, non-small-cell lung carcinoma, and others), and the clinical zone
+records the trial-phase distribution together with the CIViC precision-oncology evidence as
+drug-variant-indication triples, the BRAF V600E sensitivities in melanoma and other cancers. The
+Related Atlas pages block lists the curated target (BRAF) and, kept separate, the <span class='ecti-1095'>biomarker </span>genes
+whose variants the CIViC evidence associates with the drug (AKT1 and NF1), encoding the
+distinction that a biomarker for a drug is not the same as a target of it. The page is at 
+<a class='url' href='https://sugi.bio/atlas/drug/dabrafenib/'><span class='ectt-1095'>https://sugi.bio/atlas/drug/dabrafenib/</span></a>.
+</p><!-- l. 83 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='the-disease-page-melanoma'><span class='titlemark'>3.3   </span> <a id='x1-140003.3'></a>The disease page: melanoma</h4>
+<!-- l. 86 --><p class='noindent'>Melanoma is the cancer in which the BRAF V600E mutation is treated with dabrafenib. Its page is
+seeded by MONDO id and leads with a deterministic sentence: a cancer (an umbrella term over 15
+Mondo subtypes) with 75 cohort genes drawn from 201 GWAS associations across 44 studies, 52 CIViC
+somatic drivers, and 21 ClinVar predisposition records, and 2,417 clinical trials, with dacarbazine,
+dabrafenib, and vemurafenib among the top interventions. The schema.org record carries the federated
+identifiers (MONDO, EFO, MeSH, Orphanet, DOID, NCIt) that let a consumer confirm this is the
+same disease across resources.
+</p><!-- l. 95 --><p class='indent'>   Most of the page’s biology is assembled by reusing the gene collectors over the associated-gene
+cohort, then aggregating. The cohort itself (BRAF, CDKN2A, TERT, MC1R, and others) is profiled
+gene by gene, while the cohort-level analyses run over the wider aggregate set: ranked by statistical
+over-representation, the cohort’s top enriched Reactome pathways are coherent for melanoma, led by
+the RAF/MAP-kinase cascade and MITF-M-regulated melanocyte development, while the broad
+umbrella pathways that would top a raw count fall away. The Therapeutics zone gives two views: the
+drugs indicated directly for melanoma, 15 approved and 58 in late-stage (phase 3) trials drawn from
+ChEMBL rather than the cohort, and a cohort druggability view, how many cohort genes
+carry an approved, phased, or no drug, which carry the most molecules (BRAF leads), and
+which drugs hit cohort genes. The Clinical trials zone gives the disease-level trials and the
+CIViC subtype map. The Related Atlas pages block labels the gene group “cohort genes”
+rather than causal genes, so a polygenic association is not read as causation. The page is at 
+<a class='url' href='https://sugi.bio/atlas/disease/melanoma/'><span class='ectt-1095'>https://sugi.bio/atlas/disease/melanoma/</span></a>.
+</p><!-- l. 111 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='one-relationship-three-pages'><span class='titlemark'>3.4   </span> <a id='x1-150003.4'></a>One relationship, three pages</h4>
+<!-- l. 114 --><p class='noindent'>The three pages are not independent write-ups; they are three views of the same curated relationships,
+built in one pass and linked by the cross-entity mesh. The BRAF V600E to dabrafenib to melanoma
+                                                                                      
+                                                                                      
+association, recorded as CIViC evidence on both the gene and the drug page, is the same edge that
+lists melanoma among dabrafenib’s indications and dabrafenib among melanoma’s drugs, so a reader
+(or an agent) can enter the thread from any of the three and reach the other two. The mesh
+keeps the predicates distinct as it inverts them: on the gene page BRAF is <span class='ecti-1095'>targeted by </span>its
+inhibitors and <span class='ecti-1095'>associated with </span>its diseases; on the drug page BRAF is a <span class='ecti-1095'>target </span>while AKT1 and
+NF1 are only <span class='ecti-1095'>biomarkers</span>; on the disease page BRAF is one of the <span class='ecti-1095'>cohort </span>genes. The same
+contract, and the same kind of connection, holds across every gene, drug, and disease in the
+catalog.
+</p><!-- l. 5 --><p class='noindent'>
+</p>
+   <h3 class='sectionHead' id='discussion'><span class='titlemark'>4   </span> <a id='x1-160004'></a>Discussion</h3>
+<!-- l. 8 --><p class='noindent'>Sugi Atlas mines BioBTree deterministically into a comprehensive catalog of genes, drugs, and diseases.
+Each page is assembled by issuing a fixed plan of chain queries that traverse the graph and rendering
+the records they return, and the curated relationships gathered along the way are woven into a
+cross-entity mesh that links the three corpora. We took this deterministic route for what a reference
+catalog most needs: each value is exactly what the source data records, every entity of a type is covered
+at the same breadth, and, for a given BioBTree snapshot, the corpus is reproducible and inexpensive to
+regenerate as that graph is refreshed. The result, as the BRAF, dabrafenib, and melanoma pages
+illustrate, is pages that consolidate curated content in depth together with a graph of curated
+links by which a single relationship is reachable from the gene, the drug, and the disease
+alike.
+</p><!-- l. 21 --><p class='indent'>   This design grew out of an LLM-driven prototype. Querying the same graph through an MCP
+interface produced grounded, well-formed pages, but it did not produce a catalog: the traversal a model
+chose varied between runs and models, coverage was neither uniform nor reproducible, and the
+per-entity cost made rebuilding the whole corpus on every data refresh impractical. Fixing
+the query plans and removing the model from the build trades the model’s flexibility for
+the properties a reference catalog needs. The two modes are complementary rather than
+competing. An interactive model querying the graph is well suited to a single, human-steered
+question with follow-ups [<a id='x1-16001'></a><a href='#cite.0@biobtree'>9</a>], whereas the deterministic catalog provides the stable, linkable,
+browsable reference that such exploration does not, and that both people and agents can
+consult.
+</p><!-- l. 33 --><p class='indent'>   Determinism alone does not make a catalog trustworthy; the curation discipline does. The
+cross-entity mesh is built only from curated relationships and keeps its predicates distinct, so a gene
+that is a biomarker for a drug is not recorded as a target of it. Where an edge is contaminated or a
+value is absent, the page shows an honest empty rather than a confident guess. A fine-grained disease
+subtype shows this at work: a granular term such as IDH-wildtype glioblastoma carries almost
+no annotations of its own, so its molecular sections render honest no-data placeholders
+instead of borrowing the abundant evidence curated on its broader parent, glioblastoma.
+Rather than copy that evidence down to a subtype the sources do not support, the Disease
+family section places the term among its broader ancestors, parent, and sibling subtypes
+and routes the reader to where the evidence is curated. These are deliberate, opinionated
+choices, and they are what separate a deterministic catalog from a large but indiscriminate
+scrape.
+</p><!-- l. 48 --><p class='indent'>   Several established resources also publish per-entity reference pages by aggregating many primary
+sources [<a id='x1-16002'></a><a href='#cite.0@stelzer_genecards_2016'>5</a><a id='x1-16003'></a><a id='x1-16004'></a><a id='x1-16005'></a>–<a href='#cite.0@putman_monarch_2024'>8</a>], and integrated evidence platforms and biomedical knowledge graphs consolidate
+relationships within a domain. These are valuable and offer much that Sugi Atlas does not; equally,
+Sugi Atlas offers what most of them do not, bringing genes, drugs, and diseases into one comprehensive
+view, mined deterministically from a single integrated graph, linked across the three by a curated
+mesh, and refreshable as the graph updates. Taken together, these properties make it a strong
+                                                                                      
+                                                                                      
+complementary reference, useful to researchers and to the agents that increasingly consult such
+data.
+</p><!-- l. 60 --><p class='noindent'>
+</p>
+   <h4 class='subsectionHead' id='future-work'><span class='titlemark'>4.1   </span> <a id='x1-170004.1'></a>Future work</h4>
+<!-- l. 63 --><p class='noindent'>Several directions would extend Sugi Atlas. The first is freshness in practice: because the catalog is a
+deterministic function of BioBTree and inexpensive to rebuild, we plan to regenerate it on a monthly
+cadence so that it tracks the underlying sources as they release updates. The second is coverage: Sugi
+Atlas currently builds human pages, whereas BioBTree already spans many model organisms, so the
+same pipeline can extend the catalog to those species, and broaden it further as BioBTree
+integrates additional datasets. A third is depth: the per-entity pages can be enriched with
+further curated content as it becomes available, within the same deterministic page contract.
+The catalog can also extend beyond per-entity pages: the same deterministic mining can
+assemble specialised analyses, built over the BioBTree graph for specific research questions and
+refreshed alongside the gene, drug, and disease pages. Finally, the catalog is a natural source
+of grounding for AI agents. BioBTree showed that giving a language model structured
+access to authoritative databases improves its responses [<a id='x1-17001'></a><a href='#cite.0@biobtree'>9</a>]; because each Atlas page is
+a consolidated, current view of a single entity, supplying the relevant page as additional
+context to an agent is a promising way to improve responses further, which we leave to future
+evaluation.
+</p><!-- l. 5 --><p class='noindent'>
+</p>
+   <h3 class='sectionHead' id='availability'><span class='titlemark'>5   </span> <a id='x1-180005'></a>Availability</h3>
+<!-- l. 8 --><p class='noindent'>The Sugi Atlas pipeline is open-source software, released under the MIT license; the source code and
+documentation are available in the project repository. The catalog it produces is published
+openly at <a class='url' href='https://sugi.bio/atlas/'><span class='ectt-1095'>https://sugi.bio/atlas/</span></a>, where every gene, drug, and disease has a stable,
+browsable page (for example <a class='url' href='https://sugi.bio/atlas/gene/BRAF/'><span class='ectt-1095'>https://sugi.bio/atlas/gene/BRAF/</span></a>). Sugi Atlas is built
+on BioBTree [<a href='#cite.0@biobtree'>9</a>], the biomedical graph it mines, and can be regenerated as that graph is
+refreshed.
+</p>
+     <ul class='itemize1'>
+     <li class='itemize'>Sugi          Atlas          pipeline          (source          and          documentation):          
+<a class='url' href='https://github.com/tamerh/sugi-atlas'><span class='ectt-1095'>https://github.com/tamerh/sugi-atlas</span></a>
+     </li>
+     <li class='itemize'>Published catalog: <a class='url' href='https://sugi.bio/atlas/'><span class='ectt-1095'>https://sugi.bio/atlas/</span></a>
+     </li>
+     <li class='itemize'>BioBTree:    <a class='url' href='https://github.com/tamerh/biobtree'><span class='ectt-1095'>https://github.com/tamerh/biobtree</span></a>,    public    instance    
+<a class='url' href='https://sugi.bio'><span class='ectt-1095'>https://sugi.bio</span></a></li></ul>
+                                                                                      
+                                                                                      
+<!-- l. 107 --><p class='noindent'>
+</p>
+   <h3 class='sectionHead' id='references'><a id='x1-19000'></a>References</h3>
+<!-- l. 107 --><p class='noindent'>
+    </p><dl class='thebibliography'><dt class='thebibliography' id='X0-singhal_large_2023'>
+[1]  </dt><dd class='thebibliography' id='bib-1'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@singhal_large_2023'></a>K. Singhal, S. Azizi, T. Tu, S. S. Mahdavi, J. Wei, H. W. Chung, N. Scales, A. Tanwani, H.
+    Cole-Lewis, S. Pfohl, et al. “Large language models encode clinical knowledge”. In: <span class='ecti-1095'>Nature</span>
+    620.7972 (2023), pp. 172–180. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:  <a href='https://doi.org/10.1038/s41586-023-06291-2'>10.1038/s41586-023-06291-2</a>.
+    </p></dd><dt class='thebibliography' id='X0-kuehl_biocontextai_2025'>
+[2]  </dt><dd class='thebibliography' id='bib-2'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@kuehl_biocontextai_2025'></a>M.  Kuehl,  D. P.  Schaub,  F.  Carli,  L.  Heumos,  M.  Hellmig,  C.  Fernández-Zapata,  et
+    al.  “BioContextAI  is  a  community  hub  for  agentic  biomedical  systems”.  In:  <span class='ecti-1095'>Nature
+    Biotechnology </span>43.11 (2025), pp. 1755–1757. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:  <a href='https://doi.org/10.1038/s41587-025-02900-9'>10.1038/s41587-025-02900-9</a>.
+    </p></dd><dt class='thebibliography' id='X0-bai_hallucination_2025'>
+[3]  </dt><dd class='thebibliography' id='bib-3'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@bai_hallucination_2025'></a>Z. Bai, P. Wang, T. Xiao, T. He, Z. Han, Z. Zhang, and M. Z. Shou. <span class='ecti-1095'>Hallucination of
+    Multimodal Large Language Models: A Survey</span>. Apr. 2025. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:  <a href='https://doi.org/10.48550/arXiv.2404.18930'>10.48550/arXiv.2404.18930</a>.
+    </p></dd><dt class='thebibliography' id='X0-hou_model_2025'>
+[4]  </dt><dd class='thebibliography' id='bib-4'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@hou_model_2025'></a>X.   Hou,   Y.   Zhao,   S.   Wang,   and   H.   Wang.   <span class='ecti-1095'>Model   Context   Protocol   (MCP):
+    Landscape,   Security   Threats,   and   Future   Research   Directions</span>.   Mar.   2025.   <span class='eccc1095-'><span class='small-caps'>doi</span></span>:
+    <a href='https://doi.org/10.48550/arXiv.2503.23278'>10.48550/arXiv.2503.23278</a>.
+    </p></dd><dt class='thebibliography' id='X0-stelzer_genecards_2016'>
+[5]  </dt><dd class='thebibliography' id='bib-5'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@stelzer_genecards_2016'></a>G.   Stelzer   et   al.   “The   GeneCards   Suite:   From   Gene   Data   Mining   to   Disease
+    Genome  Sequence  Analyses”.  In:  <span class='ecti-1095'>Current  Protocols  in  Bioinformatics  </span>54.1  (2016),
+    pp. 1.30.1–1.30.33. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:  <a href='https://doi.org/10.1002/cpbi.5'>10.1002/cpbi.5</a>.
+    </p></dd><dt class='thebibliography' id='X0-knox_drugbank_2024'>
+[6]  </dt><dd class='thebibliography' id='bib-6'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@knox_drugbank_2024'></a>C.   Knox,   M.   Wilson,   C. M.   Klinger,   et   al.   “DrugBank   6.0:   the   DrugBank
+    Knowledgebase for 2024”. In: <span class='ecti-1095'>Nucleic Acids Research </span>52.D1 (2024), pp. D1265–D1275. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:
+    <a href='https://doi.org/10.1093/nar/gkad976'>10.1093/nar/gkad976</a>.
+    </p></dd><dt class='thebibliography' id='X0-kelleher_pharos_2023'>
+[7]  </dt><dd class='thebibliography' id='bib-7'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@kelleher_pharos_2023'></a>K. J.  Kelleher  et  al.  “Pharos  2023:  an  integrated  resource  for  the  understudied
+    human  proteome”.  In:  <span class='ecti-1095'>Nucleic  Acids  Research  </span>51.D1  (2023),  pp. D1405–D1416.  <span class='eccc1095-'><span class='small-caps'>doi</span></span>:
+    <a href='https://doi.org/10.1093/nar/gkac1033'>10.1093/nar/gkac1033</a>.
+    </p></dd><dt class='thebibliography' id='X0-putman_monarch_2024'>
+[8]  </dt><dd class='thebibliography' id='bib-8'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@putman_monarch_2024'></a>T. E. Putman, K. Schaper, N. Matentzoglu, V. P. Rubinetti, et al. “The Monarch Initiative
+    in 2024: an analytic platform integrating phenotypes, genes and diseases across species”. In:
+    <span class='ecti-1095'>Nucleic Acids Research </span>52.D1 (2024), pp. D938–D949. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:  <a href='https://doi.org/10.1093/nar/gkad1082'>10.1093/nar/gkad1082</a>.
+    </p></dd><dt class='thebibliography' id='X0-biobtree'>
+[9]  </dt><dd class='thebibliography' id='bib-9'>
+    <!-- l. 107 --><p class='noindent'><a id='cite.0@biobtree'></a>T. Gür. <span class='ecti-1095'>BioBTree v2: Grounding LLM Responses with Large-Scale Structured Biomedical
+    Data</span>. 2026. <span class='eccc1095-'><span class='small-caps'>doi</span></span>:  <a href='https://doi.org/10.5281/zenodo.18962899'>10.5281/zenodo.18962899</a>.</p></dd></dl>
+    
+</body> 
+</html>

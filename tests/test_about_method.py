@@ -30,8 +30,16 @@ def test_about_keeps_the_two_rules_that_matter():
     assert "does not compute a verdict" in html
 
 
-def test_method_names_its_preprint_and_places_it_in_atlas():
+def test_method_shows_both_preprints():
     html = _get("/method")
-    assert "Sugi Variant preprint" in html
-    assert "now part of" in html and "Sugi Atlas" in html
-    assert "updated preprint" in html
+    assert html.count('class="preprint-card"') == 2
+    assert 'id="preprint-variant"' in html and 'id="preprint-atlas"' in html
+    assert "Sugi Variant: a deterministic" in html
+    assert "Sugi Atlas: a comprehensive" in html
+    # Each paper is reproduced with its own scoped typography.
+    assert 'class="preprint-doc"' in html and 'class="atlas-preprint"' in html
+    assert "/static/preprint/atlas/main.css" in html
+    # The old "since publication, extra datasets ..." note is gone; the sentence that
+    # opened it must not come back. (The phrase "additional datasets" occurs inside the
+    # Atlas paper itself, which is a fixed artifact.)
+    assert "This is the Sugi Variant preprint" not in html

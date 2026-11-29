@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Method{% endblock %}
 {% block head %}
-{# Scoped preprint typography — main.css is prefixed under .preprint-doc (by
-   scripts/build_preprint_css.py) so it can't touch the site header/nav/footer.
-   Loaded ONLY on this page. #}
+{# Both preprints are inlined here and each brings its own typography. The CSS is
+   scoped (.preprint-doc / .atlas-preprint) so it cannot touch the site header/nav/
+   footer; both are loaded ONLY on this page. #}
 <link rel="stylesheet" href="{{ base }}/static/preprint/main.css?v={{ css_v() }}">
+<link rel="stylesheet" href="{{ base }}/static/preprint/atlas/main.css?v={{ css_v() }}">
 {# override the preprint's upstream 52em paper width — loaded after main.css so this wins the cascade #}
 <style>
-  .preprint-doc { max-width: 68em; }
+  .preprint-doc, .atlas-preprint { max-width: 68em; }
   /* upstream make4ht lays the bibliography out with grid-auto-flow:column, which misaligns the
      [N] numbers. Use a plain float hanging-indent: the number floats left and the text hangs at a
      fixed indent, on the same row, in every browser (3.6em clears the two-digit [10]-[19]). */
@@ -23,28 +24,48 @@
     <nav class="breadcrumb"><a href="{{ base }}/">Sugi Atlas</a> <span>›</span> method</nav>
     <header class="prose-header">
       <h1 class="prose-title">Method</h1>
-      <p class="prose-tagline">The Sugi Variant preprint that describes the variant pages (2026).&nbsp;·&nbsp;<a href="{{ base }}/static/preprint/main.pdf" target="_blank" rel="noopener">Download PDF</a>&nbsp;·&nbsp;<a href="https://zenodo.org/records/21509445" target="_blank" rel="noopener">Preprint on Zenodo</a></p>
+      <p class="prose-tagline">Two preprints describe this system: one for the variant pages, one
+        for the gene, disease and drug pages. Both are fixed, citable artifacts, reproduced below.</p>
     </header>
-    {# A preprint is a fixed citable artifact: kept exactly as published, never edited to
-       track the system. Where the live system has moved on, say so HERE, above it. #}
-    <aside class="method-note">
-      <p><strong>This is the Sugi Variant preprint.</strong> The variant pages it
-      describes are now part of <strong>Sugi Atlas</strong>, which serves the same variant
-      pages and adds gene, disease and drug pages from the same deterministic pipeline.
-      Since the preprint was published the system has also integrated additional datasets,
-      including CADD, Pangolin, gnomAD non-coding and regional missense constraint, and
-      repeat context. An updated preprint covering Sugi Atlas is in preparation.</p>
-    </aside>
-    {% if preprint_body %}
-    <div class="preprint-doc">
-      {{ preprint_body | safe }}
+
+    <div class="preprint-grid">
+      <div class="preprint-card">
+        <p class="preprint-card-kind">Variant pages</p>
+        <h2 class="preprint-card-title"><a href="#preprint-variant">Sugi Variant: a deterministic
+          per-variant genomic reference from a knowledge graph</a></h2>
+        <p class="preprint-card-links"><a href="#preprint-variant">Read below ↓</a>
+          <span>·</span> <a href="{{ base }}/static/preprint/main.pdf" target="_blank" rel="noopener">PDF</a>
+          <span>·</span> <a href="https://zenodo.org/records/21509445" target="_blank" rel="noopener">Zenodo</a></p>
+      </div>
+      <div class="preprint-card">
+        <p class="preprint-card-kind">Gene, disease and drug pages</p>
+        <h2 class="preprint-card-title"><a href="#preprint-atlas">Sugi Atlas: a comprehensive,
+          deterministic biomedical catalog from a knowledge graph</a></h2>
+        <p class="preprint-card-links"><a href="#preprint-atlas">Read below ↓</a>
+          <span>·</span> <a href="https://github.com/tamerh/sugi-atlas/raw/main/preprint/main.pdf" target="_blank" rel="noopener">PDF</a>
+          <span>·</span> <a href="https://zenodo.org/records/20569200" target="_blank" rel="noopener">Zenodo</a></p>
+      </div>
     </div>
-    {% else %}
-    <div class="prose-body">
-      <p class="prose-note"><strong>The method preprint export is not built yet.</strong> Run
+
+    <section id="preprint-variant" class="preprint-block">
+      <p class="preprint-block-label">Preprint · variant pages</p>
+      {% if preprint_body %}
+      <div class="preprint-doc">{{ preprint_body | safe }}</div>
+      {% else %}
+      <p class="prose-note"><strong>The variant-preprint export is not built yet.</strong> Run
         <code>make html</code> in the preprint repo and refresh.</p>
-    </div>
-    {% endif %}
+      {% endif %}
+    </section>
+
+    <section id="preprint-atlas" class="preprint-block">
+      <p class="preprint-block-label">Preprint · gene, disease and drug pages</p>
+      {% if atlas_preprint_body %}
+      <div class="atlas-preprint">{{ atlas_preprint_body | safe }}</div>
+      {% else %}
+      <p class="prose-note"><strong>The Atlas-preprint copy is missing.</strong> Run
+        <code>python migration/build_atlas_preprint.py --apply</code>.</p>
+      {% endif %}
+    </section>
   </div>
 </article>
 {% endblock %}

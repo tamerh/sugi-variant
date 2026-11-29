@@ -204,6 +204,21 @@ try:
 except FileNotFoundError:
     PREPRINT_BODY = ""   # export not built yet; the template shows a short fallback
 
+
+def _atlas_preprint_body():
+    """The Sugi Atlas preprint, copied into static/preprint/atlas by
+    migration/build_atlas_preprint.py (its CSS is scoped under .atlas-preprint)."""
+    html = (ROOT / "static" / "preprint" / "atlas" / "main.html").read_text(encoding="utf-8")
+    body = html.split("<body>", 1)[1].split("</body>", 1)[0]
+    return re.sub(r"src='(main[0-9]+x\.svg)'",
+                  rf"src='{BASE}/static/preprint/atlas/\1'", body)
+
+
+try:
+    ATLAS_PREPRINT_BODY = _atlas_preprint_body()
+except FileNotFoundError:
+    ATLAS_PREPRINT_BODY = ""
+
 # ── record resolution (in-memory + persistent per-gene record cache) ───────────
 # A gene's enriched records are expensive to build (a whale like BRCA2 ≈ minutes),
 # so once built they're persisted to disk (gzip pickle) and loaded on later hits —
@@ -1206,7 +1221,8 @@ def about():
 
 @app.get("/method", response_class=HTMLResponse)
 def method():
-    return _render("method.html", nav="method", preprint_body=PREPRINT_BODY)
+    return _render("method.html", nav="method", preprint_body=PREPRINT_BODY,
+                   atlas_preprint_body=ATLAS_PREPRINT_BODY)
 
 
 # ── Atlas passthrough (Phase 1a) ────────────────────────────────────────────────

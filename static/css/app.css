@@ -776,3 +776,52 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 .menu-preview-frame { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 1.75rem; overflow: visible; }
 .menu-preview-frame .site-header { position: static; backdrop-filter: none; }
 .menu-preview-note { color: var(--muted); font-size: .9rem; margin: -.3rem 0 .6rem; }
+
+/* ── Method: two preprints ─────────────────────────────────────────────────────
+   The cards are side by side; the papers themselves are stacked at full width,
+   because two sixty-page documents in two columns are unreadable. Each paper's own
+   typography is scoped (.preprint-doc / .atlas-preprint) and loaded only here. */
+.preprint-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 2rem;
+}
+.preprint-card {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+}
+.preprint-card-kind {
+  margin: 0 0 .35rem;
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.preprint-card-title { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 600; }
+.preprint-card-title a { color: var(--fg); text-decoration: none; }
+.preprint-card-title a:hover { color: var(--accent); }
+.preprint-card-links { margin: .6rem 0 0; font-size: .86rem; color: var(--muted); }
+.preprint-card-links span { opacity: .5; }
+.preprint-block { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.preprint-block-label {
+  margin: 0 0 1rem;
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .preprint-grid { grid-template-columns: 1fr; }
+}
+
+/* The preprints are fixed artifacts with make4ht's fixed-width tables (a 561px
+   tabular on a 390px screen). Let the paper block scroll sideways rather than the
+   page: the artifact is not ours to re-typeset, and the site chrome stays put. */
+@media (max-width: 720px) {
+  .preprint-doc, .atlas-preprint { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
