@@ -432,6 +432,32 @@ def rewrite_links(text: str, base: str) -> str:
     return re.sub(r"\]\((/[^)\s]+)\)", _md, text)
 
 
+_BADGE = re.compile(r"(<span class=[\"']?entity-kind-badge[^>]*>.*?</span>)", re.S | re.I)
+
+
+def add_variant_link(html: str, gene: str, n: int, base: str = "") -> str:
+    """A light "N variant pages" link beside the gene badge on an Atlas gene page.
+
+    This replaces a full-width callout box: the link belongs with the title, not above
+    the page. Injection is the only way to put app chrome inside the stored fragment
+    without re-rendering it, and it is anchored on the badge so a build without the
+    badge simply gets no link.
+    """
+    if n <= 0:
+        return html
+    label = f"{n:,} variant page" + ("s" if n != 1 else "")
+    link = (f'<a class="entity-variant-link" href="{base}/gene/{gene}" '
+            f'title="{label} with classification and evidence">'
+            f'{label} →</a>')
+    if _BADGE.search(html):
+        return _BADGE.sub(lambda m: m.group(1) + link, html, count=1)
+    # A build without the kind badge: put it after the title, which every entity has.
+    h1 = re.search(r"</h1>", html, re.I)
+    if h1:
+        return html[:h1.end()] + link + html[h1.end():]
+    return link + html
+
+
 def built_at():
     """The corpus build date, from the release block or the index itself."""
     desc = RELEASE or {}

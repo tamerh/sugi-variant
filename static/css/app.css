@@ -696,7 +696,6 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 @media (max-width: 620px) {
   .hero-entries { grid-template-columns: 1fr; }
 }
-.atlas-variant-cta { margin: 0 0 1rem; max-width: 760px; }
 
 /* The hero box is one row by default; a wrapping placeholder on a phone was being
    clipped mid-line, which reads as a broken input. */
@@ -851,3 +850,15 @@ a.chip:hover{background:var(--accent-soft,#eff6ff);border-color:var(--accent,#25
 
 /* A suggestion row is the link; only a variant row carries the separate Add button. */
 .ac-item { cursor: pointer; }
+
+/* A light "N variant pages" link beside the gene badge on an Atlas gene page. */
+.entity-variant-link {
+  margin-left: .6rem;
+  font-size: .82rem;
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.entity-variant-link:hover { border-bottom-color: var(--accent); }

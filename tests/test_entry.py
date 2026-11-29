@@ -120,8 +120,10 @@ def test_an_atlas_gene_page_points_back_at_its_variant_pages(corpus, monkeypatch
     client = TestClient(A.app)
     r = client.get("/atlas/gene/BRCA1/")
     assert r.status_code == 200
-    assert "7 ClinVar variant pages for BRCA1" in r.text
-    assert "/gene/BRCA1" in r.text
+    # A light link beside the gene badge, not a full-width box above the page.
+    assert 'class="entity-variant-link"' in r.text
+    assert "7 variant pages" in r.text
+    assert 'href="/gene/BRCA1"' in r.text
 
 
 def test_a_gene_offers_both_pages_with_different_badges(corpus, monkeypatch):

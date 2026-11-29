@@ -1326,14 +1326,17 @@ def atlas_page(rel: str, request: Request):
                 n = IX.gene_count(ix, slug) if ix else 0
                 if n:
                     variant_gene = {"gene": slug, "n": n}
+            body = ATW.rewrite_links(rec["body_html"], BASE)
+            if variant_gene:
+                body = ATW.add_variant_link(body, variant_gene["gene"],
+                                            variant_gene["n"], BASE)
             # A bare str return would be JSON-encoded by FastAPI; this route can also
             # return Redirect/Response, so the content type has to be explicit here.
             return HTMLResponse(_render("atlas_entity.html",
                                         title=rec["title"],
                                         description=ATW.excerpt(rec),
                                         canonical=rec.get("canonical"),
-                                        body=ATW.rewrite_links(rec["body_html"], BASE),
-                                        variant_gene=variant_gene,
+                                        body=body,
                                         nav=f"atlas_{etype}"))
         if leaf == "index.md":
             rec = ATW.entity(etype, slug)
