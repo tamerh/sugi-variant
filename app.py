@@ -1156,6 +1156,17 @@ _FLAG_SEVERITY = {"predictor_vs_clinvar": 3, "resolves_conflicting": 2,
                   "predictors_split": 1}
 
 
+@app.get("/search", include_in_schema=False)
+def search_entry():
+    """One search page, reachable from both corpus roots.
+
+    It lives at /atlas/search/ (indexed, and the only path that exists). The variant
+    root reaches the app with its prefix stripped, so /variant/search arrives here as
+    /search; redirect rather than render a second copy of the same page.
+    """
+    return RedirectResponse(f"{ATLAS_BASE}/atlas/search/", status_code=301)
+
+
 @app.get("/set", response_class=HTMLResponse)
 def variant_set(v: str = "", q: str = ""):
     ix = _index()

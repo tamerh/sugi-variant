@@ -173,3 +173,11 @@ def test_no_variants_page_keeps_the_corpus_casing(monkeypatch):
     assert r.status_code == 404
     assert "C6orf89" in r.text and "C6ORF89" not in r.text
     assert "/atlas/gene/C6orf89/" in r.text
+
+
+def test_variant_search_redirects_to_the_one_search_page():
+    """The app sees /variant/search as /search (nginx strips the prefix); the page
+    itself lives at /atlas/search/."""
+    r = TestClient(A.app).get("/search", follow_redirects=False)
+    assert r.status_code == 301
+    assert r.headers["location"].endswith("/atlas/search/")
