@@ -200,6 +200,27 @@
             </dl>{% endif %}
           </div>
           {% endif %}
+
+          {% if v.submissions %}
+          <details class="vd-sub" style="margin-top:.8rem">
+            <summary><b>ClinVar submissions ({{ v.submissions|length }})</b> <span class="section-sub">— each laboratory's assertion, as filed</span></summary>
+            <p class="section-sub" style="margin:.4rem 0">Listed verbatim from ClinVar. Sugi Variant does not re-tally them into a classification; the headline classification above is ClinVar's own aggregate.</p>
+            <div class="table-wrapper"><table class="data-table">
+              <thead><tr><th>Submitter</th><th>Classification</th><th>Review</th><th>Method</th><th>Date</th></tr></thead>
+              <tbody>
+                {% for s in v.submissions %}
+                <tr>
+                  <td>{{ s.submitter or '—' }}</td>
+                  <td class="vv-cls-{{ cls_class(s.classification) }}">{{ s.classification or '—' }}</td>
+                  <td class="section-sub">{{ s.review_status or '—' }}</td>
+                  <td class="section-sub">{{ s.method or '—' }}</td>
+                  <td class="section-sub">{{ s.date or '—' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table></div>
+          </details>
+          {% endif %}
         </section>
 
       {# ── 3 · Similar variants ── #}

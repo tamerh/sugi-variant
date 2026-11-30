@@ -126,6 +126,29 @@ def test_gene_hub_labels_what_the_condition_column_is():
     assert "not a statement that the variant causes that condition" in md
 
 
+def test_the_submitter_breakdown_is_on_the_page_not_only_in_the_md_twin():
+    """The patient page showed "7 submitters" with no way to see who said what; the
+    per-submitter rows existed only in the .md twin. That is the fact this variant
+    turns on, so both surfaces must carry it — verbatim, and never re-tallied."""
+    subs = [{"submitter": "GeneDx", "classification": "Uncertain significance",
+             "review_status": "criteria provided, single submitter",
+             "method": "clinical testing", "date": "2024-05-02"},
+            {"submitter": "Ambry Genetics", "classification": "Benign",
+             "review_status": "criteria provided, single submitter",
+             "method": "clinical testing", "date": "2025-02-12"}]
+    r = dict(REC)
+    r["submissions"] = subs
+    html = _html(r)
+    for s in subs:
+        assert s["submitter"] in html
+        assert s["classification"] in html
+    assert "does not re-tally them into a classification" in html
+    from sugivariant.render import render_body
+    md = render_body(dict(r))
+    for s in subs:
+        assert s["submitter"] in md and s["classification"] in md
+
+
 def test_phenotype_placeholders_are_not_printed_as_disease_names():
     """ClinVar's phenotype_list is a union of submitter trait strings that includes
     placeholders. "not provided" beside real disease names reads as a phenotype."""
