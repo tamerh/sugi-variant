@@ -1281,6 +1281,26 @@ def method():
     return RedirectResponse(f"{VARIANT_BASE}/about#method", status_code=301)
 
 
+# Pagefind index for /atlas/search/. It is a build artifact of the corpus, so the app
+# serves it rather than the static release: then dev and prod behave the same, and the
+# search page stops depending on whatever the static site happens to ship.
+PAGEFIND_DIR = pathlib.Path(os.environ.get("ATLAS_PAGEFIND")
+                            or (CACHE_DIR / "atlas" / "pagefind"))
+
+
+@app.get("/pagefind/{rel:path}", include_in_schema=False)
+def pagefind_asset(rel: str):
+    import mimetypes
+    from fastapi.responses import FileResponse
+    base = PAGEFIND_DIR.resolve()
+    path = (base / rel).resolve()
+    if not str(path).startswith(str(base)) or not path.is_file():
+        raise StarletteHTTPException(404, "Not found.")
+    ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    return FileResponse(path, media_type=ctype,
+                        headers={"Cache-Control": "public, max-age=3600"})
+
+
 # ── Atlas passthrough (Phase 1a) ────────────────────────────────────────────────
 # Enabled only when ATLAS_ROOT is set. Serves the existing static tree byte-for-byte
 # under the app's release headers, so the URL semantics (301, trailing slash, 404,
@@ -1320,7 +1340,7 @@ def atlas_page(rel: str, request: Request):
         # /atlas/ is the same entry page as /variant/ (the two corpus roots share one
         # front door); the old browse page is retired.
         return _entry_page(ATLAS_BASE, nav="atlas")
-    if stem in ("gene", "disease", "drug", "about", "sources"):
+    if stem in ("gene", "disease", "drug", "about", "sources", "search"):
         sec = ATW.section(stem)
         if sec:
             return HTMLResponse(_render("atlas_section.html", nav=f"atlas_{stem}",
