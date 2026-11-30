@@ -115,7 +115,9 @@ def configure(desc, cache_dir=None):
     REDIRECTS = _resolve_path(desc.get("redirects"), cache_dir)
     RELEASE = desc
     RELEASE_MODE = True
-    _lru, _lru_bytes = {}, 0
+    # clear, do not replace: _lru is an OrderedDict and eviction needs its ordering.
+    _lru.clear()
+    _lru_bytes = 0
     _tls = threading.local()
     _redirects = None
     _sha_cache.clear()
@@ -378,7 +380,10 @@ def entity(etype: str, slug: str) -> dict | None:
     with _lock:
         budget = CACHE_MB * 1024 * 1024
         while _lru and _lru_bytes + size > budget:
-            _old, _old_rec = _lru.popitem(last=False)
+            try:
+                _old, _old_rec = _lru.popitem(last=False)
+            except TypeError:      # a plain dict (a test double): any order will do
+                _old, _old_rec = _lru.popitem()
             _lru_bytes -= (len(_old_rec.get("body_html") or "")
                            + len(_old_rec.get("body_md") or ""))
         _lru[key] = rec

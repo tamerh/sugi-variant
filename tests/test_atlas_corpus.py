@@ -218,3 +218,28 @@ def test_suggest_merges_atlas_entities_and_labels_the_page_kind(tmp_path, monkey
 
     # Two characters is the floor, exactly as the variant suggester has it.
     assert client.get("/suggest.json", params={"q": "B"}).json() == []
+
+
+def test_the_entity_cache_evicts_without_dying(tmp_path, monkeypatch):
+    """The eviction path only runs when a SECOND entity is inserted past the budget --
+    which is how a plain dict left behind by configure() produced 786 live 500s once
+    the cache warmed. Loading one entity repeatedly only ever hits the cache."""
+    import shutil
+    import sqlite3
+
+    cache, index, root, redirects = _corpus(tmp_path)
+    ATW.configure(AC.describe(cache, index, root=root, redirects=redirects))
+    shutil.copyfile(cache / "gene" / "BRCA1.pkl.gz",
+                    cache / "gene" / "BRCA1-OT1.pkl.gz")
+    conn = sqlite3.connect(index)
+    conn.execute("INSERT INTO entity VALUES(?,?,?,?,?,?,?,?,?)",
+                 ("gene", "BRCA1-OT1", "gene/BRCA1-OT1.pkl.gz", "x", None,
+                  "a", "b", 120, "[]"))
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(ATW, "CACHE_MB", 0)          # every insert must evict
+    for _ in range(2):
+        assert ATW.entity("gene", "BRCA1") is not None
+        assert ATW.entity("gene", "BRCA1-OT1") is not None
+    assert len(ATW._lru) <= 1
