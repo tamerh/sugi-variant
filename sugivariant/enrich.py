@@ -1764,6 +1764,24 @@ def refresh_record(rec):
     refresh_frequency(rec)
     refresh_splice_agreement(rec)
     refresh_consequence(rec)
+    refresh_plain(rec)
+    return rec
+
+
+def refresh_plain(rec):
+    """Recompute `rec["plain"]` from the record's own stored fields.
+
+    `plain_summary()` is pickled at build time, so without this a correction to its
+    wording would reach a page only after an 18,792-gene rebuild — the same trap
+    `refresh_concordance` exists for. The wording is not cosmetic: the sentence used
+    to read "and is linked to <condition>", which turns a condition ClinVar files the
+    variant UNDER into a claim that the variant CAUSES it (§8: describe the record's
+    evidence, never assert more than it does).
+
+    Runs after refresh_concordance, whose flags calibrate the confidence phrasing.
+    Pure: reads only keys the record already carries. Mutates in place.
+    """
+    rec["plain"] = plain_summary(rec)
     return rec
 
 
@@ -2987,7 +3005,10 @@ def plain_summary(rec):
     n = rec.get("submitter_count") or 0
     who = (f", submitted by {n} submitter" + ("s" if n != 1 else "")) if n else ""
     cond = (rec.get("conditions") or [{}])[0].get("name")
-    link = f", and is linked to {cond}" if cond else ""
+    # ClinVar files the variant UNDER a condition; it does not say the variant causes
+    # it. "linked to" read as a causal claim about the allele, and led the sentence
+    # with one condition picked out of a record that may list several.
+    link = f", and ClinVar files it under {cond}" if cond else ""
     return f"This is a change in the {gene} gene that is {meaning}{who}{link}."
 
 

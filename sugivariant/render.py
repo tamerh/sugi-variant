@@ -246,7 +246,10 @@ def declarative(v):
         tail.append(g["band"])
     cond = (v.get("conditions") or [{}])[0].get("name")
     if cond:
-        tail.append(f"associated with {cond}")
+        # The VCV's conditions are what ClinVar FILES it under, per RCV. "associated
+        # with" read as a variant-level causal claim and is the sentence AI assistants
+        # lift — state the filing, not an inference from it.
+        tail.append(f"ClinVar lists {cond} among the conditions for this variant")
     return lead + (" " + "; ".join(s[0].upper() + s[1:] for s in tail) + "." if tail else "")
 
 
@@ -288,6 +291,14 @@ def _patient_zone(v):
         facts.append(("Diagnostic panels",
                       f"{v['gene_symbol']} is a diagnostic-grade gene on "
                       f"{n} Genomics England panel" + ("s" if n != 1 else "")))
+    if d and (d.get("inheritance") or d.get("onset") or d.get("prevalence")
+              or d.get("phenotypes")):
+        # The digest is the disease's general description (Orphanet), routed from
+        # conditions[0] — one of possibly several conditions the RECORD carries, not
+        # a property of this allele. Say so before the facts, not after.
+        L += ["", f"*The inheritance, onset and features below describe "
+                  f"{d.get('name') or 'the condition'} in general (Orphanet), "
+                  "not this variant.*"]
     if facts:
         L += ["", kv_table(facts, headers=("", ""))]
     # top symptoms — of the variant's OWN condition (audit P1), only when present
@@ -503,6 +514,15 @@ def _fmt2(v):
         return v
 
 
+# ClinVar's `phenotype_list` is the union of every submitter's trait strings, and some
+# of them are placeholders rather than phenotypes. Printing "not provided" or
+# "AllHighlyPenetrant" beside real disease names reads as if they were traits; the
+# conditions above are unaffected, because those come from the MONDO mapping.
+_PHENO_PLACEHOLDER = {"not provided", "not specified", "none provided",
+                      "allhighlypenetrant", "not applicable", "no classification",
+                      "unknown", "none"}
+
+
 def render_body(v, jsonld_tag=""):
     # The concordance readout is pickled with the record, so refresh it from the
     # record's own predictor fields (pure, no lookups) before rendering — otherwise a
@@ -519,7 +539,7 @@ def render_body(v, jsonld_tag=""):
                  (f"{v['submitter_count']} submitter"
                   + ("s" if v.get("submitter_count") != 1 else "")
                   if v.get("submitter_count") else None),
-                 (f"{len(v['conditions'])} linked condition"
+                 (f"{len(v['conditions'])} ClinVar condition"
                   + ("s" if len(v['conditions']) != 1 else "")
                   if v.get("conditions") else None),
                  (f"AlphaMissense {v['alphamissense']['class'].replace('_', ' ')}"
@@ -1030,11 +1050,16 @@ def render_body(v, jsonld_tag=""):
     # Conditions
     conds = v.get("conditions") or []
     if conds:
-        L += ["", "## Associated conditions {#conditions}", "",
+        L += ["", "## Conditions on the ClinVar record {#conditions}", "",
               ", ".join(links.maybe_link(c.get("name") or c.get("mondo_id"),
                                          links.disease_url(mondo_id=c.get("mondo_id"), name=c.get("name")))
-                        for c in conds) + "."]
-    extra = [p for p in (v.get("phenotype_list") or []) if p]
+                        for c in conds) + ".",
+              "",
+              "*ClinVar files this variant under these conditions. Each submission is "
+              "classified against the condition its laboratory reported; a condition "
+              "appearing here is not a statement that this change causes it.*"]
+    extra = [p for p in (v.get("phenotype_list") or [])
+             if p and p.strip().lower() not in _PHENO_PLACEHOLDER]
     if extra:
         L.append("\n**Reported phenotype names (ClinVar):** " + ", ".join(extra[:10]) + ".")
 
@@ -1126,7 +1151,9 @@ def render_gene_md(ctx, url="", release_line="", atlas_md=""):
     if groups:
         L += ["## Variants {#variants}", "",
               f"Showing at most {cap} per classification, pathogenic first. "
-              "The count beside each heading is the exact number in the corpus.", ""]
+              "The count beside each heading is the exact number in the corpus.", "",
+              "*The Condition column is what ClinVar files each variant under; it is "
+              "not a statement that the variant causes that condition.*", ""]
         for grp in groups:
             shown = (grp.get("shown") or [])[:cap]
             L += [f"### {grp['cls']} — {grp['total']:,}"

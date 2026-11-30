@@ -49,7 +49,7 @@
       {% elif v.consequence %}<div class="vd-tile"><div class="lab">Consequence</div><div class="val">{{ v.consequence.label }}</div><div class="sub">{{ 'no change to the protein sequence' if v.consequence.type == 'synonymous' else 'reading frame preserved' }}</div></div>{% endif %}
       <div class="vd-tile"><div class="lab">gnomAD v4.1</div><div class="val {{ ui.frequency.tone }}">{{ ui.frequency.label }}</div><div class="sub">{{ ui.frequency.detail }}</div></div>
       {% if ui.consensus %}<div class="vd-tile"><div class="lab"><span class="ti" tabindex="0" data-tip="This counts how many of the three allele-specific missense predictors point the same way: AlphaMissense, REVEL and SaProt. A predictor is counted only where its score points one way or the other; any that is indeterminate or has no score is named in the readout instead, rather than dropped quietly from the denominator. CADD, conservation and regional constraint appear in the evidence card but are deliberately left out of this count. Conservation is an input to both REVEL and CADD, so counting it would double-count one signal; regional constraint describes the region rather than this substitution; and CADD has no calibrated missense threshold. ClinGen SVI: in-silico predictors are not independent of one another, so only AlphaMissense carries ACMG weight, and this agreement readout is descriptive, never additive." aria-label="This counts how many of the three allele-specific missense predictors point the same way: AlphaMissense, REVEL and SaProt. A predictor is counted only where its score points one way or the other; any that is indeterminate or has no score is named in the readout instead, rather than dropped quietly from the denominator. CADD, conservation and regional constraint appear in the evidence card but are deliberately left out of this count. Conservation is an input to both REVEL and CADD, so counting it would double-count one signal; regional constraint describes the region rather than this substitution; and CADD has no calibrated missense threshold. ClinGen SVI: in-silico predictors are not independent of one another, so only AlphaMissense carries ACMG weight, and this agreement readout is descriptive, never additive.">Missense predictors</span></div><div class="val">{{ ui.consensus.label }}</div><div class="sub">{{ ui.consensus.detail }}</div></div>{% endif %}
-      {% if v.conditions %}<div class="vd-tile"><div class="lab">Conditions</div><div class="val">{{ v.conditions|length }}</div><div class="sub">{{ v.conditions[0].name }}</div></div>{% endif %}
+      {% if v.conditions %}<div class="vd-tile"><div class="lab">ClinVar conditions</div><div class="val">{{ v.conditions|length }}</div><div class="sub">filed under this record</div></div>{% endif %}
     </div>
 
     {# v.plain (plain-language summary) is intentionally NOT rendered here — it duplicates the
@@ -180,17 +180,20 @@
 
           {% if v.conditions %}
           <div class="vd-sub">
-            <h4>Disease context</h4>
+            <h4>Conditions on the ClinVar record</h4>
+            <p class="section-sub" style="margin:.2rem 0 .6rem">ClinVar files this variant under these conditions. Each submission is classified against the condition its laboratory reported; a condition appearing here is not a statement that this change causes it.</p>
+            <div class="vd-chips">
+              {% for cd in v.conditions %}{% if cd.mondo_id %}<a class="vv-chip vv-chip-lnk" href="{{ atlas_disease(cd.name) }}" target="_blank" rel="noopener">{{ cd.name }}</a>{% else %}<span class="vv-chip">{{ cd.name }}</span>{% endif %}{% endfor %}
+            </div>
             {% set primary = v.conditions[0] %}
             {% if primary.mondo_id %}
-            <a class="vd-atlas-cta" href="{{ atlas_disease(primary.name) }}" target="_blank" rel="noopener">
-              <span class="vd-atlas-cta-main">{{ primary.name }} — disease report on Sugi Atlas →</span>
+            <a class="vd-atlas-cta" href="{{ atlas_disease(primary.name) }}" target="_blank" rel="noopener" style="margin-top:.6rem">
+              <span class="vd-atlas-cta-main">Disease report: {{ primary.name }} →</span>
               <span class="vd-atlas-cta-sub">Associated genes, phenotypes, clinical trials &amp; treatments</span>
             </a>
-            {% else %}<div class="vd-chips"><span class="vv-chip">{{ primary.name }}</span></div>{% endif %}
-            {% if v.conditions|length > 1 %}<p class="vd-chips" style="margin-top:.5rem"><span class="section-sub">Also linked: </span>{% for cd in v.conditions[1:] %}{% if cd.mondo_id %}<a class="vv-chip vv-chip-lnk" href="{{ atlas_disease(cd.name) }}" target="_blank" rel="noopener">{{ cd.name }}</a>{% else %}<span class="vv-chip">{{ cd.name }}</span>{% endif %}{% endfor %}</p>{% endif %}
+            {% endif %}
             {% set orpha_facts = d and (d.inheritance or d.onset or d.prevalence) %}
-            {% if orpha_facts %}{% if d and d.name %}<p class="section-sub" style="margin:.6rem 0 -.2rem">For <b>{{ d.name }}</b> (Orphanet):</p>{% endif %}<dl class="vd-dl" style="margin-top:.5rem">
+            {% if orpha_facts %}{% if d and d.name %}<p class="section-sub" style="margin:.6rem 0 -.2rem">For <b>{{ d.name }}</b> (Orphanet) — general disease information, not this variant:</p>{% endif %}<dl class="vd-dl" style="margin-top:.5rem">
               {% if d.inheritance %}<dt>Inheritance</dt><dd>{{ d.inheritance[:3]|join(', ') }}</dd>{% endif %}
               {% if d.onset %}<dt>Onset</dt><dd>{{ d.onset|join(', ') }}</dd>{% endif %}
               {% if d.prevalence %}<dt>Prevalence</dt><dd>{{ d.prevalence }}</dd>{% endif %}

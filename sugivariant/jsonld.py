@@ -50,8 +50,10 @@ def _faq(rec):
 
     conds = [c.get("name") for c in (rec.get("conditions") or []) if c.get("name")]
     if conds:
-        qas.append((f"What condition is associated with {label}?",
-                    f"{label} is associated with {', '.join(conds[:3])} (ClinVar)."))
+        qas.append((f"What conditions does the ClinVar record list for {label}?",
+                    f"ClinVar files {label} under {', '.join(conds[:3])}. "
+                    "That is the record's condition list; it is not a statement that "
+                    "this variant causes the condition."))
 
     g = rec.get("gnomad")
     if g:

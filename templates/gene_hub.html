@@ -62,6 +62,7 @@
   {% endif %}
 
   <section class="entity-main"><h2 class="section-title">All {{ gene }} variants</h2>
+    <p class="section-sub" style="margin:-.3rem 0 .8rem">The condition beside a variant is what ClinVar files it under; it is not a statement that the variant causes that condition.</p>
     {% for grp in groups %}
     <div class="dz-group">
       <h2 class="section-title">{{ grp.cls }} <span class="dz-count">{{ grp.total }}</span></h2>
