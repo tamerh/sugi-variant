@@ -263,6 +263,14 @@ def type_counts() -> dict:
     return {r[0]: r[1] for r in rows}
 
 
+def sitemap_entities(etype: str) -> list[tuple[str, str | None]]:
+    """(slug, lastmod) for one entity type, in slug order, for the sitemaps."""
+    if not cache_enabled():
+        return []
+    return [(r[0], r[1]) for r in _index_db().execute(
+        "SELECT slug, lastmod FROM entity WHERE type=? ORDER BY slug", (etype,))]
+
+
 def slugs(offset: int, limit: int) -> list[tuple[str, str]]:
     """A stable page of (type, slug), for the sitemap chunks."""
     if not cache_enabled() or offset < 0 or limit <= 0:

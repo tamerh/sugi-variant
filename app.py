@@ -1725,6 +1725,44 @@ def sitemap_atlas(chunk: int):
                     headers={"Cache-Control": "public, max-age=3600"})
 
 
+def _atlas_sitemap(etype: str):
+    """One urlset per entity type at the paths the static build used to serve.
+
+    Same URLs, same shape, and a per-page <lastmod> from the corpus's content dates --
+    not a build date, which would tell a crawler every page changed at once.
+    """
+    if not ATW.servable():
+        raise StarletteHTTPException(404, "No Atlas sitemap.")
+    rows = ATW.sitemap_entities(etype)
+    if not rows:
+        raise StarletteHTTPException(404, "No Atlas sitemap.")
+    fallback = ATW.built_at()
+    urls = "".join(
+        f"<url><loc>{_PUB_ATLAS}/atlas/{etype}/{slug}/</loc>"
+        f"<lastmod>{lm or fallback}</lastmod></url>"
+        for slug, lm in rows)
+    xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes"?>'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+           f'{urls}</urlset>')
+    return Response(content=xml, media_type="application/xml",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/sitemap-gene.xml")
+def sitemap_atlas_gene():
+    return _atlas_sitemap("gene")
+
+
+@app.get("/sitemap-drug.xml")
+def sitemap_atlas_drug():
+    return _atlas_sitemap("drug")
+
+
+@app.get("/sitemap-disease.xml")
+def sitemap_atlas_disease():
+    return _atlas_sitemap("disease")
+
+
 @app.get("/sitemap-{gene}.xml")
 def sitemap_gene(gene: str):
     ix = _index()

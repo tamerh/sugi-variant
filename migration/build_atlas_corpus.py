@@ -50,7 +50,7 @@ _H2 = re.compile(r"<h2\b[^>]*\bid=[\"']?([^\"'\s>]+)[\"']?[^>]*>(.*?)</h2>", re.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS entity(
   type TEXT, slug TEXT, path TEXT, title TEXT, canonical TEXT,
-  frag_sha TEXT, md_sha TEXT, bytes INTEGER, sections TEXT,
+  frag_sha TEXT, md_sha TEXT, bytes INTEGER, sections TEXT, lastmod TEXT,
   PRIMARY KEY(type, slug));
 CREATE TABLE IF NOT EXISTS alias(
   key TEXT, type TEXT, slug TEXT, name TEXT,
@@ -58,6 +58,17 @@ CREATE TABLE IF NOT EXISTS alias(
 CREATE INDEX IF NOT EXISTS alias_key ON alias(key);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 """
+
+
+def content_dates(path):
+    """{"type/slug": [hash, "YYYY-MM-DD"]} from the generator's content_dates.json."""
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
 def normalize_name(name):
@@ -156,7 +167,7 @@ def scan(html_root):
             yield etype, slug, idx, os.path.join(d, "index.md")
 
 
-def build(html_root, out, index, apply, limit=0, shard=None):
+def build(html_root, out, index, apply, limit=0, shard=None, dates_path=None):
     jobs = list(scan(html_root))
     if shard:
         k, n = (int(x) for x in shard.split("/"))
@@ -169,6 +180,7 @@ def build(html_root, out, index, apply, limit=0, shard=None):
     # EMPTY index behind -- every page a 404 -- with the pickles still on disk. The
     # side file means a failed build changes nothing and readers keep the old index.
     build_path = f"{index}.building" if full else index
+    dates = content_dates(dates_path)
     conn = sqlite3.connect(build_path) if apply else None
     if conn:
         conn.executescript(SCHEMA)
@@ -187,10 +199,11 @@ def build(html_root, out, index, apply, limit=0, shard=None):
         if apply:
             _write(os.path.join(out, etype, slug + ".pkl.gz"), rec)
             conn.execute(
-                "INSERT OR REPLACE INTO entity VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO entity VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (etype, slug, f"{etype}/{slug}.pkl.gz", rec["title"], rec["canonical"],
                  rec["frag_sha"], rec["md_sha"], rec["bytes"],
-                 json.dumps(rec["sections"])))
+                 json.dumps(rec["sections"]),
+                 (dates.get(f"{etype}/{slug}") or [None, None])[1]))
             written += 1
             if written % 2000 == 0:
                 conn.commit()
@@ -233,6 +246,26 @@ def build(html_root, out, index, apply, limit=0, shard=None):
     return 0
 
 
+def dates_only(index, dates_path):
+    """Add/refresh the lastmod column on an existing index (no rebuild)."""
+    dates = content_dates(dates_path)
+    if not dates:
+        print(f"no dates read from {dates_path}", flush=True)
+        return 1
+    conn = sqlite3.connect(index)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(entity)")]
+    if "lastmod" not in cols:
+        conn.execute("ALTER TABLE entity ADD COLUMN lastmod TEXT")
+    rows = [(v[1], k.split("/", 1)[0], k.split("/", 1)[1])
+            for k, v in dates.items() if isinstance(v, list) and len(v) > 1]
+    conn.executemany("UPDATE entity SET lastmod=? WHERE type=? AND slug=?", rows)
+    conn.commit()
+    n = conn.execute("SELECT COUNT(*) FROM entity WHERE lastmod IS NOT NULL").fetchone()[0]
+    conn.close()
+    print(f"lastmod set on {n:,} entities from {dates_path}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--html", required=True)
@@ -240,9 +273,15 @@ def main(argv=None):
     ap.add_argument("--index", required=True)
     ap.add_argument("--shard", default=None)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--dates", default=None,
+                    help="the generator's content_dates.json (per-entity lastmod)")
+    ap.add_argument("--dates-only", action="store_true",
+                    help="only add/refresh lastmod on an existing index")
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
-    return build(a.html, a.out, a.index, a.apply, a.limit, a.shard)
+    if a.dates_only:
+        return dates_only(a.index, a.dates)
+    return build(a.html, a.out, a.index, a.apply, a.limit, a.shard, a.dates)
 
 
 if __name__ == "__main__":
