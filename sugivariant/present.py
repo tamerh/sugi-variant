@@ -185,6 +185,43 @@ def evidence_groups(rec):
     }
 
 
+# ── conditions: one row per ClinVar RCV ───────────────────────────────────────
+# A VCV is not one assertion. ClinVar splits it into one RCV per condition and
+# classifies each separately; biotree emits `rcv` for multi-RCV variants only
+# (a single-RCV record is already the aggregate). Presenting the split is the
+# only honest way to show a "conflicting" record: the labs that filed against
+# the benign condition are not disagreeing with the ones that filed a VUS.
+#
+# A condition name is linked to Atlas only when our own MONDO-mapped condition
+# set has the same name. Names that ClinVar uses for the same disease ("type 4"
+# vs "vascular type") would otherwise link to a 404 — the Atlas page exists under
+# one slug, not every alias.
+def rcv_view(rec):
+    """Rows for the per-condition table, or [] when the record has no split."""
+    rows = rec.get("rcv") or []
+    if not rows:
+        return []
+    from sugivariant.links import disease_url
+    known = {}
+    for c in rec.get("conditions") or []:
+        if c.get("mondo_id") and c.get("name"):
+            known[c["name"].strip().lower()] = disease_url(mondo_id=c["mondo_id"],
+                                                           name=c["name"])
+    out = []
+    for r in rows:
+        name = r.get("condition") or ""
+        out.append({
+            "accession": r.get("accession"),
+            "condition": name,
+            "classification": r.get("classification"),
+            "review_status": r.get("review_status"),
+            "count": r.get("count"),
+            "date": r.get("date"),
+            "url": known.get(name.strip().lower()),
+        })
+    return out
+
+
 # ── transcripts ──────────────────────────────────────────────────────────────
 # MANE Select is a reporting convention, not a claim that other isoforms do not
 # matter: ~73% of records annotate the variant on two or more RefSeq accessions.

@@ -163,3 +163,129 @@ def test_phenotype_placeholders_are_not_printed_as_disease_names():
                         "none provided"):
         assert placeholder not in seg
 
+
+# ── tier 2: the per-RCV split ────────────────────────────────────────────────
+# ClinVar emits `rcv` only for multi-RCV variants; a single-RCV record is the
+# aggregate already shown above, so its absence is "not split", never "no
+# conditions". These rows are the difference between "conflicting" as a label and
+# "conflicting" as a fact: benign for one condition, uncertain for another.
+RCV = [
+    {"accession": "RCV000477906", "version": 18,
+     "condition": "Ehlers-Danlos syndrome, type 4", "condition_db": "MedGen",
+     "condition_id": "C0268338",
+     "classification": "Conflicting classifications of pathogenicity",
+     "review_status": "criteria provided, conflicting classifications",
+     "count": 3, "date": "2025-12-19"},
+    {"accession": "RCV001189436", "version": 11,
+     "condition": "Familial thoracic aortic aneurysm and aortic dissection",
+     "condition_db": "MedGen", "condition_id": "C4707243",
+     "classification": "Benign/Likely benign",
+     "review_status": "criteria provided, multiple submitters, no conflicts",
+     "count": 2, "date": "2025-02-12"},
+    {"accession": "RCV004589834", "version": 2, "condition": "not provided",
+     "condition_db": "MedGen", "condition_id": "C3661900",
+     "classification": "Uncertain significance",
+     "review_status": "criteria provided, single submitter",
+     "count": 1, "date": "2024-12-19"},
+    {"accession": "RCV005406901", "version": 1, "condition": "not specified",
+     "condition_db": "MedGen", "condition_id": "CN169374",
+     "classification": "Uncertain significance",
+     "review_status": "criteria provided, single submitter",
+     "count": 1, "date": "2024-12-19"},
+]
+
+
+def _rec_rcv():
+    r = dict(REC)
+    r["rcv"] = RCV
+    return r
+
+
+def test_only_a_condition_we_map_links_to_atlas():
+    """ClinVar calls the same disease "type 4" and "vascular type"; only the latter
+    has an Atlas page, so an alias name must not become a 404 link."""
+    from sugivariant.present import rcv_view
+    rows = {r["accession"]: r for r in rcv_view(_rec_rcv())}
+    assert rows["RCV001189436"]["url"]          # matches a MONDO condition
+    assert rows["RCV000477906"]["url"] is None  # alias, no page of its own
+    assert rows["RCV004589834"]["url"] is None  # "not provided"
+    assert rows["RCV005406901"]["url"] is None  # "not specified"
+
+
+def test_md_renders_one_row_per_rcv():
+    from sugivariant.render import render_body
+    md = render_body(_rec_rcv())
+    seg = md.split("## Conditions on the ClinVar record", 1)[1].split("\n## ", 1)[0]
+    assert "| Condition | Classification | Submissions | Review | RCV |" in seg
+    for r in RCV:
+        assert r["accession"] in seg
+        assert r["classification"] in seg
+        assert f"| {r['count']} |" in seg
+    assert "One row per ClinVar RCV" in seg
+    # both surfaces must not drift: the .md at-a-glance counts CONDITIONS, not RCVs
+    assert "2 ClinVar conditions" in md
+
+
+def test_page_renders_the_split_as_a_table_not_chips():
+    html = _html(_rec_rcv())
+    for r in RCV:
+        assert r["accession"] in html
+        assert r["condition"] in html
+        assert r["classification"] in html
+    assert "<th>Submissions</th>" in html and "<th>RCV</th>" in html
+    assert "One row per ClinVar RCV" in html
+    # the chips are the no-split fallback; they must not render alongside the table
+    assert "vv-chip vv-chip-lnk" not in html
+
+
+def test_no_rcv_keeps_the_chips_and_invents_nothing():
+    from sugivariant.render import render_body
+    md = render_body(dict(REC))
+    seg = md.split("## Conditions on the ClinVar record", 1)[1].split("\n## ", 1)[0]
+    assert "| Condition | Classification |" not in seg
+    assert COND_A["name"] in seg and COND_B["name"] in seg
+    html = _html(dict(REC))
+    assert "<th>Submissions</th>" not in html
+    assert "vv-chip vv-chip-lnk" in html
+
+
+def test_jsonld_states_each_rcv_verbatim():
+    from sugivariant import jsonld
+    faq = next(n for n in jsonld.build_jsonld(_rec_rcv())["@graph"]
+               if n["@type"] == "FAQPage")
+    answer = next(q for q in faq["mainEntity"]
+                  if "condition" in q["name"].lower())["acceptedAnswer"]["text"]
+    assert "Per RCV, as filed" in answer
+    assert "Ehlers-Danlos syndrome, type 4 — Conflicting classifications of pathogenicity, 3 submissions" in answer
+    assert "Familial thoracic aortic aneurysm and aortic dissection — Benign/Likely benign, 2 submissions" in answer
+    assert "not a tally by Sugi Variant" in answer
+
+
+def test_collect_stores_the_split_with_short_keys(monkeypatch):
+    """biotree's field names are not the record's; the collector renames them so the
+    renderer and the pickles carry one vocabulary."""
+    import sugivariant.collect as C
+    fake = {"Attributes": {"Clinvar": {
+        "variation_id": "199699",
+        "name": "NM_000090.4(COL3A1):c.2242G>A (p.Gly748Ser)",
+        "germline_classification": "Conflicting classifications of pathogenicity",
+        "review_status": "criteria provided, conflicting classifications",
+        "gene_symbol": "COL3A1",
+        "rcv": [{"rcv_accession": "RCV000477906", "rcv_version": 18,
+                 "condition_name": "Ehlers-Danlos syndrome, type 4",
+                 "condition_db": "MedGen", "condition_id": "C0268338",
+                 "classification": "Conflicting classifications of pathogenicity",
+                 "review_status": "criteria provided, conflicting classifications",
+                 "submission_count": 3, "date_last_evaluated": "2025-12-19"}],
+    }}}
+    monkeypatch.setattr(C, "entry", lambda i, s: fake)
+    monkeypatch.setattr(C, "map_all", lambda *a, **k: [])
+    rec = C.collect(199699)
+    assert rec["rcv"] == [{"accession": "RCV000477906", "version": 18,
+                           "condition": "Ehlers-Danlos syndrome, type 4",
+                           "condition_db": "MedGen", "condition_id": "C0268338",
+                           "classification": "Conflicting classifications of pathogenicity",
+                           "review_status": "criteria provided, conflicting classifications",
+                           "count": 3, "date": "2025-12-19"}]
+
+

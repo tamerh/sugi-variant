@@ -4,7 +4,7 @@ gene/drug/disease renderers: every fact verbatim from the collected record.
 import re
 
 from sugivariant import links
-from sugivariant.present import transcript_view
+from sugivariant.present import rcv_view, transcript_view
 from sugivariant.util import kv_table, table
 
 # A delins/ins/dup can carry a huge inserted sequence (satellite DNA, etc.). For
@@ -1049,15 +1049,32 @@ def render_body(v, jsonld_tag=""):
 
     # Conditions
     conds = v.get("conditions") or []
-    if conds:
+    rcv = rcv_view(v)
+    if conds or rcv:
         L += ["", "## Conditions on the ClinVar record {#conditions}", "",
-              ", ".join(links.maybe_link(c.get("name") or c.get("mondo_id"),
-                                         links.disease_url(mondo_id=c.get("mondo_id"), name=c.get("name")))
-                        for c in conds) + ".",
-              "",
               "*ClinVar files this variant under these conditions. Each submission is "
               "classified against the condition its laboratory reported; a condition "
-              "appearing here is not a statement that this change causes it.*"]
+              "appearing here is not a statement that this change causes it.*", ""]
+        if rcv:
+            # The split is the useful fact: a "conflicting" aggregate can be benign-vs-
+            # uncertain across different conditions, which the one-condition summary
+            # cannot express. Rows are ClinVar's, verbatim; nothing is re-tallied.
+            tbl = table(["Condition", "Classification", "Submissions", "Review", "RCV"],
+                        [(links.maybe_link(r["condition"], r["url"]),
+                          r["classification"],
+                          (str(r["count"]) if r.get("count") is not None else None),
+                          r["review_status"],
+                          r["accession"]) for r in rcv])
+            if tbl:
+                L += [tbl, "",
+                      "*One row per ClinVar RCV. ClinVar only splits a record this way "
+                      "when the variant carries more than one; a single-RCV variant's "
+                      "row would just restate the aggregate above.*"]
+        else:
+            L += [", ".join(links.maybe_link(c.get("name") or c.get("mondo_id"),
+                                             links.disease_url(mondo_id=c.get("mondo_id"),
+                                                               name=c.get("name")))
+                            for c in conds) + "."]
     extra = [p for p in (v.get("phenotype_list") or [])
              if p and p.strip().lower() not in _PHENO_PLACEHOLDER]
     if extra:

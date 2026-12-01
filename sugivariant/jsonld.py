@@ -50,10 +50,24 @@ def _faq(rec):
 
     conds = [c.get("name") for c in (rec.get("conditions") or []) if c.get("name")]
     if conds:
+        answer = (f"ClinVar files {label} under {', '.join(conds[:3])}. "
+                  "That is the record's condition list; it is not a statement that "
+                  "this variant causes the condition.")
+        # The per-RCV split is the fact a "conflicting" call actually turns on, and it
+        # is what an assistant quoting this page would otherwise have to infer.
+        rcv = [r for r in (rec.get("rcv") or []) if r.get("classification")]
+        if rcv:
+            rows = []
+            for r in rcv[:6]:
+                cond = r.get("condition") or "not provided"
+                n = r.get("count")
+                rows.append(f"{cond} — {r['classification']}"
+                            + (f", {n} submission" + ("" if n == 1 else "s")
+                               if n is not None else ""))
+            answer += (" Per RCV, as filed: " + "; ".join(rows) + ". Each row is one "
+                       "ClinVar RCV, not a tally by Sugi Variant.")
         qas.append((f"What conditions does the ClinVar record list for {label}?",
-                    f"ClinVar files {label} under {', '.join(conds[:3])}. "
-                    "That is the record's condition list; it is not a statement that "
-                    "this variant causes the condition."))
+                    answer))
 
     g = rec.get("gnomad")
     if g:

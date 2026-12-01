@@ -187,6 +187,21 @@ def collect(variation_id):
                          "date": s.get("date_last_evaluated")} for s in subs],
         "submitter_count": n_submitters or len(subs),
         "conditions": conditions,
+        # Per-RCV split: ClinVar classifies each condition separately, and biotree
+        # emits `rcv` only for multi-RCV variants (a single-RCV record IS the
+        # aggregate). Absent here means "not recorded / single RCV", never "no
+        # conditions" — `conditions` above is the mapping for every record.
+        "rcv": [{"accession": r.get("rcv_accession"),
+                 "version": r.get("rcv_version"),
+                 "condition": r.get("condition_name"),
+                 "condition_db": r.get("condition_db"),
+                 "condition_id": r.get("condition_id"),
+                 "classification": r.get("classification"),
+                 "review_status": r.get("review_status"),
+                 "count": r.get("submission_count"),
+                 "date": r.get("date_last_evaluated")}
+                for r in (v.get("rcv") or [])
+                if r.get("condition_name") or r.get("rcv_accession")],
         "vcep": vcep,
         "phenotype_list": v.get("phenotype_list") or [],
         "canonical_slug": canonical,
