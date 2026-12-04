@@ -10,6 +10,11 @@ fresh data stamp.
 Without --apply it builds but writes nothing. It refuses a write that would
 collapse an existing gene (records_collapsed), and it skips a gene that comes
 back empty rather than replacing records with nothing.
+
+A rebuild writes the pickle AND reindexes the gene in the same run. Leaving the
+index behind is not harmless: the index is what resolves a URL, so a gene whose
+build collapsed a VCV into another's page kept a stale row/alias for the dropped
+VCV and served 404s until a separate reindex ran (TTN, 2026-12-04: 233 slugs).
 """
 import argparse
 import gzip
@@ -40,6 +45,9 @@ def main(argv=None):
     ap.add_argument("--genes", default="", help="comma-separated symbols (default: all)")
     ap.add_argument("--apply", action="store_true", help="write the records")
     ap.add_argument("--limit", type=int, help="only the first N genes")
+    ap.add_argument("--index", help="index.db (default: <records>/../index.db)")
+    ap.add_argument("--no-index", action="store_true",
+                    help="write records only; do not reindex (rarely what you want)")
     a = ap.parse_args(argv)
 
     genes = [g.strip().upper() for g in a.genes.split(",") if g.strip()]
@@ -49,6 +57,11 @@ def main(argv=None):
     if a.limit:
         genes = genes[:a.limit]
 
+    conn = None
+    if a.apply and not a.no_index:
+        from sugivariant.index import index_gene, open_db
+        db = a.index or os.path.join(os.path.dirname(os.path.abspath(a.records)), "index.db")
+        conn = open_db(db)
     print(f"{'APPLY' if a.apply else 'DRY RUN'} -- {len(genes)} gene(s) against {a.records}")
     total_before = total_after = 0
     rebuilt = skipped = refused = 0
@@ -57,8 +70,9 @@ def main(argv=None):
         path = os.path.join(a.records, f"{g}.pkl.gz")
         before = stored_record_count(path)
         t = time.time()
+        duplicates = []
         try:
-            recs = enriched_records(g) or []
+            recs = enriched_records(g, duplicates=duplicates) or []
         except Exception as e:
             print(f"  {g:<12} ERROR {type(e).__name__}: {str(e)[:90]}")
             skipped += 1
@@ -78,6 +92,11 @@ def main(argv=None):
             stamped = _write(path, recs)
             if not stamped:
                 print(f"  {g:<12} NOTE no data stamp (biobtree meta unreachable?)")
+            if conn is not None:
+                from sugivariant.index import dup_aliases, index_gene
+                index_gene(conn, g, recs=recs, extra_aliases=dup_aliases(duplicates))
+                print(f"  {g:<12} reindexed ({len(recs):,} rows, "
+                      f"{len(duplicates):,} collapsed aliases)")
         total_before += before or 0
         total_after += len(recs)
         rebuilt += 1

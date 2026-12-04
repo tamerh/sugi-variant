@@ -115,6 +115,31 @@ def variant_keys(rec):
     return {k for k in keys if k}
 
 
+def dup_aliases(duplicates):
+    """Lookup keys of the VCVs a build collapsed into another's page, aimed at the
+    VCV that kept the page. Their own HGVS is cited even though it has no record.
+
+    `enriched_records` dedupes BEFORE `attach_enrichment`, so a collapsed record
+    arrives without its `coordinate`; the coordinate is derived here, or the
+    GRCh38 key those VCVs were previously indexed under would be dropped (TTN,
+    2026-12-04: 198 coordinate URLs with no alias)."""
+    from sugivariant.enrich import variant_coordinate
+    out = {}
+    for rec, survivor in duplicates or []:
+        try:
+            vcv = int(survivor)
+        except (TypeError, ValueError):
+            continue
+        if not rec.get("coordinate"):
+            try:
+                rec["coordinate"] = variant_coordinate(rec)
+            except Exception:
+                pass
+        for k in variant_keys(rec):
+            out.setdefault(k, vcv)
+    return out
+
+
 def index_gene(conn, gene, recs=None, extra_aliases=None):
     """(Re)index one gene: replace its rows + aliases. Returns the record count.
 
@@ -127,6 +152,19 @@ def index_gene(conn, gene, recs=None, extra_aliases=None):
     vcvs = [int(r["variation_id"]) for r in recs if r.get("variation_id")]
     if vcvs:
         qs = ",".join("?" * len(vcvs))
+        # Purge rows this build no longer produces. A VCV collapsed into another's
+        # page used to keep its old row and aliases; because the alias table is keyed
+        # on (key, vcv), the stale (key -> dropped VCV) row then survived alongside
+        # the extra_aliases (key -> survivor) written below, and lookup could pick
+        # the dropped VCV — whose page does not exist. That is a 404 for a URL whose
+        # protein page is served under another slug (TTN, 2026-12-04: 233 of them).
+        stale = [r[0] for r in cur.execute(
+            f"SELECT vcv FROM variant WHERE upper(gene)=upper(?) AND vcv NOT IN ({qs})",
+            (gene, *vcvs))]
+        if stale:
+            sq = ",".join("?" * len(stale))
+            cur.execute(f"DELETE FROM alias WHERE vcv IN ({sq})", stale)
+            cur.execute(f"DELETE FROM variant WHERE vcv IN ({sq})", stale)
         cur.execute(f"DELETE FROM alias WHERE vcv IN ({qs})", vcvs)
         cur.execute(f"DELETE FROM variant WHERE vcv IN ({qs})", vcvs)
     for r in recs:
@@ -147,6 +185,10 @@ def index_gene(conn, gene, recs=None, extra_aliases=None):
         cur.executemany("INSERT OR IGNORE INTO alias VALUES(?,?)",
                         [(k.lower(), vcv) for k in variant_keys(r)])  # lookup() lowercases
     if extra_aliases:
+        # Authoritative: a key that already points at a dropped VCV must be re-aimed
+        # at the survivor, not ignored (PRIMARY KEY(key, vcv) lets both coexisting).
+        keys = [k.lower() for k in extra_aliases]
+        cur.executemany("DELETE FROM alias WHERE key=?", [(k,) for k in keys])
         cur.executemany("INSERT OR IGNORE INTO alias VALUES(?,?)",
                         [(k.lower(), int(v)) for k, v in extra_aliases.items()])
     # gene_meta must describe the rows AS FILED, not as enumerated. collect() takes

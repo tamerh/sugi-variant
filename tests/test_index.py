@@ -132,3 +132,50 @@ def test_live_index_gene_meta_matches_variant_rows():
     c.close()
     assert bad == 0, f"{bad} gene_meta rows disagree with the variant table"
     assert missing == 0, f"{missing} genes have variants but no gene_meta row"
+
+
+# ── a rebuilt gene must not keep rows for VCVs it no longer produces ─────────
+# The build collapses VCVs that encode the same protein change onto one page. The
+# dropped VCV's old index row and alias used to survive; because alias is keyed
+# (key, vcv), the stale key -> dropped VCV row lived beside extra_aliases
+# key -> survivor, and lookup could pick the VCV with no page (TTN 2026-12-04).
+def test_reindex_purges_a_dropped_vcv_and_repoints_its_keys():
+    conn = IX.open_db(":memory:")
+    dropped = _rec("535456", "TTN", ["ttn-c-102030t-g"], "p.Ser34010Arg",
+                   "c.102030T>G", "rs1", "2:178000000:T:G")
+    survivor = _rec("165653", "TTN", ["ttn-p-ser34010arg"], "p.Ser34010Arg",
+                    "c.102028A>C", "rs2", "2:178000001:A:C")
+    IX.index_gene(conn, "TTN", recs=[dropped])
+    assert IX.lookup(conn, "ttn-c-102030t-g")[0]["vcv"] == 535456
+
+    # the next build keeps only the survivor; the dropped VCV's c-slug is an alias
+    IX.index_gene(conn, "TTN", recs=[survivor],
+                  extra_aliases={"ttn-c-102030t-g": 165653})
+    assert conn.execute("SELECT COUNT(*) FROM variant WHERE vcv=535456").fetchone()[0] == 0
+    hits = IX.lookup(conn, "ttn-c-102030t-g")
+    assert [h["vcv"] for h in hits] == [165653]
+    assert IX.lookup(conn, "ttn-p-ser34010arg")[0]["vcv"] == 165653
+
+
+def test_reindex_leaves_another_genes_rows_alone():
+    conn = IX.open_db(":memory:")
+    other = _rec("1", "BRCA1", ["brca1-p-cys61gly"], "p.Cys61Gly",
+                 "c.181T>G", "rs3", "17:43000000:C:G")
+    IX.index_gene(conn, "BRCA1", recs=[other])
+    IX.index_gene(conn, "TTN", recs=[_rec("2", "TTN", ["ttn-p-ser34010arg"],
+                                          "p.Ser34010Arg", "c.1A>C", "rs4", "2:1:A:C")])
+    assert IX.lookup(conn, "brca1-p-cys61gly")[0]["vcv"] == 1
+
+
+def test_dup_aliases_derives_the_coordinate_before_enrichment():
+    """enriched_records dedupes before attach_enrichment, so a collapsed record has
+    no `coordinate` yet; without deriving it the GRCh38 key the dropped VCV used to
+    be indexed under is lost (198 TTN coordinate URLs, 2026-12-04)."""
+    dropped = {"variation_id": "535456", "gene_symbol": "TTN",
+               "canonical_slug": "ttn-c-102030t-g", "slugs": ["ttn-c-102030t-g"],
+               "hgvs_c": "c.102030T>G", "hgvs_p": "p.Ser34010Arg",
+               "chromosome": "2", "position_vcf": "178554496",
+               "ref_allele": "T", "alt_allele": "G", "assembly": "GRCh38"}
+    keys = {k.lower(): v for k, v in IX.dup_aliases([(dropped, 165653)]).items()}
+    assert keys.get("2:178554496:t:g") == 165653
+    assert keys.get("ttn-c-102030t-g") == 165653
