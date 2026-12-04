@@ -419,7 +419,7 @@ code {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 3rem 0;
+  padding: .85rem 0;
   background:
     radial-gradient(70% 70% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
     linear-gradient(to bottom, var(--bg-elev), var(--bg));
@@ -444,21 +444,21 @@ code {
   letter-spacing: 0.18em;
   font-size: 0.74rem;
   color: var(--accent);
-  margin: 0 0 1rem;
+  margin: 0 0 .55rem;
   font-weight: 600;
 }
 .hero-search-title {
-  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-size: clamp(2.3rem, 4.4vw, 3.2rem);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
-  margin: 0 0 0.85rem;
+  margin: 0 0 0.5rem;
   color: var(--fg);
 }
 .hero-search-sub {
   font-size: 1rem;
   color: var(--fg-muted);
-  margin: 0 auto 2.25rem;
+  margin: 0 auto .9rem;
   max-width: 80ch;
   line-height: 1.55;
 }
@@ -500,8 +500,8 @@ code {
 .hero-search-box input::placeholder { color: var(--fg-soft); }
 
 .hero-chips-label {
-  margin: 2.5rem 0 0.8rem;
-  font-size: 0.8rem;
+  margin: .85rem 0 .45rem;
+  font-size: 0.78rem;
   color: var(--fg-soft);
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -544,7 +544,7 @@ code {
 [data-theme="dark"] .hero-chip-drug { color: #86efac; }
 
 .hero-stats {
-  margin-top: 2.5rem;
+  margin-top: .85rem;
   display: flex;
   justify-content: center;
   align-items: center;
