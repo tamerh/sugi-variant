@@ -34,3 +34,52 @@ def test_order_conditions_single_or_empty():
     assert _order_conditions([], [{"disease": "x"}]) == []
     one = _conds("only one")
     assert _order_conditions(one, [{"disease": "other"}]) == one
+
+
+# ── enumeration completeness guard ───────────────────────────────────────────
+# map_all stops when a page yields no NEW ids, so a repeated cursor page ends the
+# loop early and drops the tail silently. On 2026-12-04 TTN returned 41,301 of
+# 41,545 rows on one run and the full set on the next; missing rows are missing
+# clinical pages, so a short enumeration must be retried and then refused.
+def _rows(n):
+    return [{"id": str(i), "germline_classification": "Pathogenic", "name": f"v{i}"}
+            for i in range(n)]
+
+
+def test_enumerate_gene_retries_a_short_enumeration(monkeypatch):
+    import sugivariant.collect as C
+    calls = []
+    def fake_map(ids, chain, cap=60):
+        calls.append(cap)
+        return _rows(2) if len(calls) == 1 else _rows(3)
+    monkeypatch.setattr(C, "map_all", fake_map)
+    monkeypatch.setattr(C, "_clinvar_edge_total", lambda h: 3)
+    out = C.enumerate_gene("HGNC:1")
+    assert len(out) == 3 and len(calls) == 2
+
+
+def test_enumerate_gene_refuses_a_persistent_shortfall(monkeypatch):
+    import pytest
+    import sugivariant.collect as C
+    monkeypatch.setattr(C, "map_all", lambda i, c, cap=60: _rows(2))
+    monkeypatch.setattr(C, "_clinvar_edge_total", lambda h: 3)
+    with pytest.raises(RuntimeError, match="enumeration incomplete"):
+        C.enumerate_gene("HGNC:1")
+
+
+def test_enumerate_gene_skips_the_guard_when_bounded_deliberately(monkeypatch):
+    import sugivariant.collect as C
+    calls = []
+    def fake_map(ids, chain, cap=60):
+        calls.append(cap); return _rows(2)
+    monkeypatch.setattr(C, "map_all", fake_map)
+    monkeypatch.setattr(C, "_clinvar_edge_total", lambda h: 3)
+    assert len(C.enumerate_gene("HGNC:1", cap_pages=1)) == 2
+    assert len(calls) == 1                      # no retry on a bounded smoke test
+
+
+def test_enumerate_gene_skips_the_guard_without_a_published_total(monkeypatch):
+    import sugivariant.collect as C
+    monkeypatch.setattr(C, "map_all", lambda i, c, cap=60: _rows(2))
+    monkeypatch.setattr(C, "_clinvar_edge_total", lambda h: None)
+    assert len(C.enumerate_gene("HGNC:1")) == 2

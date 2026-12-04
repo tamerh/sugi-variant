@@ -8,6 +8,7 @@ ACMG assertion. Positional in-silico predictions (AlphaMissense/SpliceAI) are
 optional annotations, joined by substitution/position — never page generators.
 """
 import re
+import sys
 from sugibiobtree import entry, map_all
 from sugivariant.slug import parse_hgvs, variant_slugs, name_gene
 from sugivariant import enrich as EN
@@ -383,6 +384,20 @@ def attach_enrichment(rec, ctx=None):
     return rec
 
 
+def _clinvar_edge_total(hgnc_id):
+    """Exact number of rows the `hgnc>>clinvar` edge should yield, or None.
+
+    An hgnc entry carries a dataset|count xref table (`sugibiobtree.xref_counts`),
+    which is the source's own total for the edge. Returns None when the endpoint
+    publishes no count, in which case the guard is skipped rather than guessed.
+    """
+    try:
+        from sugibiobtree import xref_counts
+        return xref_counts(entry(hgnc_id, "hgnc")).get("clinvar")
+    except Exception:
+        return None
+
+
 def enumerate_gene(hgnc_id, cap_pages=None):
     """[(variation_id, classification, name)] for a gene's ClinVar variants that
     pass the build gate — the enumeration a variant build fans over.
@@ -390,9 +405,29 @@ def enumerate_gene(hgnc_id, cap_pages=None):
     cap_pages=None (default) paginates to completion: the variant corpus MUST NOT
     truncate a gene's buildable set — the old 60-page cap silently dropped ~half of
     BRCA2 (3,072 seen vs 11,602 real). Pass an int only to bound it deliberately
-    (e.g. a fast smoke test)."""
+    (e.g. a fast smoke test).
+
+    A full enumeration is checked against the edge's own total. `map_all` stops when
+    a page yields no NEW ids, so a cursor that repeats ends the loop early and drops
+    the tail silently — on 2026-12-04 TTN returned 41,301 of 41,545 rows on one run
+    and the full set on the next. Missing rows here are missing clinical pages, so a
+    short result is retried once and then raised, never built.
+    """
+    rows = map_all(hgnc_id, ">>hgnc>>clinvar", cap=cap_pages)
+    if cap_pages in (None, 0):
+        expected = _clinvar_edge_total(hgnc_id)
+        if expected and len(rows) < expected:
+            print(f"  WARN enumerate {hgnc_id}: {len(rows):,}/{expected:,} edge rows "
+                  f"— retrying", file=sys.stderr)
+            rows = map_all(hgnc_id, ">>hgnc>>clinvar", cap=cap_pages)
+            if len(rows) < expected:
+                raise RuntimeError(
+                    f"ClinVar enumeration incomplete for {hgnc_id}: {len(rows):,} of "
+                    f"{expected:,} edge rows after a retry. Refusing to build a gene "
+                    f"with variants missing; re-run once the pagination cursor is "
+                    f"stable.")
     out = []
-    for r in map_all(hgnc_id, ">>hgnc>>clinvar", cap=cap_pages):
+    for r in rows:
         if should_build(r.get("germline_classification")):
             out.append((r.get("id"), r.get("germline_classification"), r.get("name")))
     return out
