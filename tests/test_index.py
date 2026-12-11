@@ -150,7 +150,8 @@ def test_reindex_purges_a_dropped_vcv_and_repoints_its_keys():
 
     # the next build keeps only the survivor; the dropped VCV's c-slug is an alias
     IX.index_gene(conn, "TTN", recs=[survivor],
-                  extra_aliases={"ttn-c-102030t-g": 165653})
+                  extra_aliases={"ttn-c-102030t-g": 165653},
+                  drop_vcvs=[535456])
     assert conn.execute("SELECT COUNT(*) FROM variant WHERE vcv=535456").fetchone()[0] == 0
     hits = IX.lookup(conn, "ttn-c-102030t-g")
     assert [h["vcv"] for h in hits] == [165653]
@@ -179,3 +180,14 @@ def test_dup_aliases_derives_the_coordinate_before_enrichment():
     keys = {k.lower(): v for k, v in IX.dup_aliases([(dropped, 165653)]).items()}
     assert keys.get("2:178554496:t:g") == 165653
     assert keys.get("ttn-c-102030t-g") == 165653
+
+
+def test_legacy_other_names_become_gene_qualified_aliases():
+    rec = _rec("1", "BRCA1", ["brca1-p-cys61gly"], "p.Cys61Gly", "c.181T>G",
+               "rs3", "17:43000000:C:G")
+    rec["other_names"] = ["300T>G", "NP_009225.1:p.Cys61Gly"]
+    keys = IX.variant_keys(rec)
+    assert "brca1-300t-g" in keys                 # gene-qualified: never bare
+    assert "300t>g" not in keys and "300t-g" not in keys
+    assert "brca1-np-009225-1-p-cys61gly" in keys
+    assert "np_009225.1:p.cys61gly" in keys       # accession-qualified: unique as typed

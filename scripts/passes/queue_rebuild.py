@@ -287,7 +287,8 @@ def main(argv=None):
               flush=True)
         if a.apply:
             _write(path, recs)
-            index_gene(conn, g, recs=recs, extra_aliases=_dup_aliases(duplicate_rows))
+            index_gene(conn, g, recs=recs, extra_aliases=_dup_aliases(duplicate_rows),
+                           drop_vcvs=[rec.get("variation_id") for rec, _ in duplicate_rows])
             written.add(g)
             done.add(g)
             if g in unbuildable:                    # it built now, so it is buildable

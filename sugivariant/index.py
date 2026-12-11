@@ -151,7 +151,7 @@ def dup_aliases(duplicates):
     return out
 
 
-def index_gene(conn, gene, recs=None, extra_aliases=None):
+def index_gene(conn, gene, recs=None, extra_aliases=None, drop_vcvs=None):
     """(Re)index one gene: replace its rows + aliases. Returns the record count.
 
     `extra_aliases` maps a lookup key to a VCV that DOES have a row — used for the
@@ -169,15 +169,21 @@ def index_gene(conn, gene, recs=None, extra_aliases=None):
         # the extra_aliases (key -> survivor) written below, and lookup could pick
         # the dropped VCV — whose page does not exist. That is a 404 for a URL whose
         # protein page is served under another slug (TTN, 2026-12-04: 233 of them).
-        stale = [r[0] for r in cur.execute(
-            f"SELECT vcv FROM variant WHERE upper(gene)=upper(?) AND vcv NOT IN ({qs})",
-            (gene, *vcvs))]
-        if stale:
-            sq = ",".join("?" * len(stale))
-            cur.execute(f"DELETE FROM alias WHERE vcv IN ({sq})", stale)
-            cur.execute(f"DELETE FROM variant WHERE vcv IN ({sq})", stale)
-        cur.execute(f"DELETE FROM alias WHERE vcv IN ({qs})", vcvs)
-        cur.execute(f"DELETE FROM variant WHERE vcv IN ({qs})", vcvs)
+        #
+        # Only the VCVs THIS build collapsed (`drop_vcvs`) are purged, never every
+        # row absent from the new record set: a carrier-gene build files a VCV under
+        # the host symbol, so that row is legitimately absent from the host's own
+        # enumeration and must survive (TTN-AS1 → TTN and friends).
+        drop = [int(v) for v in (drop_vcvs or []) if v is not None]
+        # Chunked deletes: a whale's 39k-parameter IN (...) is one long statement
+        # that holds the write lock long enough for another shard to time out
+        # ("database is locked", 2026-12-11). Short statements keep the window small.
+        for chunk in (vcvs, drop):
+            for i in range(0, len(chunk), 400):
+                part = chunk[i:i + 400]
+                qs = ",".join("?" * len(part))
+                cur.execute(f"DELETE FROM alias WHERE vcv IN ({qs})", part)
+                cur.execute(f"DELETE FROM variant WHERE vcv IN ({qs})", part)
     for r in recs:
         vcv = int(r["variation_id"])
         # Refresh before classifying: `recs` defaults to the pickles, whose concordance

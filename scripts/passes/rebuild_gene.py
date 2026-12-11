@@ -94,7 +94,8 @@ def main(argv=None):
                 print(f"  {g:<12} NOTE no data stamp (biobtree meta unreachable?)")
             if conn is not None:
                 from sugivariant.index import dup_aliases, index_gene
-                index_gene(conn, g, recs=recs, extra_aliases=dup_aliases(duplicates))
+                index_gene(conn, g, recs=recs, extra_aliases=dup_aliases(duplicates),
+                           drop_vcvs=[rec.get("variation_id") for rec, _ in duplicates])
                 print(f"  {g:<12} reindexed ({len(recs):,} rows, "
                       f"{len(duplicates):,} collapsed aliases)")
         total_before += before or 0
