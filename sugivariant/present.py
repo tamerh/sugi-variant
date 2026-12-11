@@ -205,19 +205,25 @@ def icd_view(rec):
 
 
 # ── patient framing: what may be projected onto this variant ──────────────────
-def patient_digest(rec):
-    """The condition digest the patient zone may use, or {}.
+def somatic_only(rec):
+    """True when every non-unknown submission reports a somatic origin.
 
-    §8: germline inheritance/onset must never be projected onto a variant whose
-    ClinVar submissions are all somatic. Origin is per submission, as filed;
-    "unknown"/absent is not somatic (so a record with no origin keeps its digest).
+    Origin is per submission, as filed; "unknown"/absent is not somatic, so a
+    record with no origin at all is never treated as somatic.
     """
     origins = {str(s.get("origin") or "").strip().lower()
                for s in (rec.get("submissions") or [])}
     origins -= {"", "unknown", "not provided", "not specified", "none"}
-    if origins and origins == {"somatic"}:
-        return {}
-    return rec.get("digest") or {}
+    return bool(origins) and origins == {"somatic"}
+
+
+def patient_digest(rec):
+    """The condition digest the patient zone may use, or {}.
+
+    §8: germline inheritance/onset must never be projected onto a variant whose
+    ClinVar submissions are all somatic.
+    """
+    return {} if somatic_only(rec) else (rec.get("digest") or {})
 
 
 # ── conditions: one row per ClinVar RCV ───────────────────────────────────────

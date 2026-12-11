@@ -289,3 +289,80 @@ def test_collect_stores_the_split_with_short_keys(monkeypatch):
                            "count": 3, "date": "2025-12-19"}]
 
 
+
+
+# ── v2.20.10 fields: origin / affected_status, other_names, ICD-10-CM ────────
+def test_icd_codes_render_on_both_surfaces():
+    from sugivariant.render import render_body
+    r = dict(REC)
+    r["conditions"] = [dict(COND_A, icd10cm=[{"code": "Q79.63",
+                                              "description": "Vascular Ehlers-Danlos syndrome",
+                                              "billable": True}]), COND_B]
+    md = render_body(r)
+    assert "**ICD-10-CM:** **Q79.63** Vascular Ehlers-Danlos syndrome (billable)" in md
+    assert "only conditions it maps" in md
+    html = _html(r)
+    assert "Q79.63" in html and "Vascular Ehlers-Danlos syndrome" in html
+
+
+def test_no_icd_mapping_renders_nothing_not_a_false_absence():
+    from sugivariant.render import render_body
+    r = dict(REC)
+    r["conditions"] = [dict(COND_A, icd10cm=[]), dict(COND_B, icd10cm=[])]
+    assert "ICD-10-CM:**" not in render_body(r)
+    assert "ICD-10-CM:" not in _html(r)
+
+
+def test_icd_view_dedupes_across_conditions():
+    from sugivariant.present import icd_view
+    r = dict(REC)
+    r["conditions"] = [dict(COND_A, icd10cm=[{"code": "Q79.63", "description": "x",
+                                              "billable": True}]),
+                       dict(COND_B, icd10cm=[{"code": "Q79.63", "description": "x",
+                                              "billable": True},
+                                             {"code": "Q79.6", "description": "y",
+                                              "billable": False}])]
+    assert [x["code"] for x in icd_view(r)] == ["Q79.63", "Q79.6"]
+
+
+def test_somatic_submissions_suppress_the_germline_digest():
+    from sugivariant.present import patient_digest
+    base = {"digest": {"name": "x", "inheritance": ["Autosomal dominant"]}}
+    assert patient_digest(base) == base["digest"]           # no submissions: unchanged
+    rec = dict(base, submissions=[{"origin": "somatic"}])
+    assert patient_digest(rec) == {}
+    rec = dict(base, submissions=[{"origin": "somatic"}, {"origin": "unknown"}])
+    assert patient_digest(rec) == {}                        # unknown does not rescue it
+    rec = dict(base, submissions=[{"origin": "germline"}, {"origin": "somatic"}])
+    assert patient_digest(rec) == base["digest"]            # mixed: keep the digest
+
+
+def test_somatic_only_page_says_why_inheritance_is_not_projected():
+    from sugivariant.render import render_body
+    r = dict(REC)
+    r["digest"] = {"name": "x", "inheritance": ["Autosomal dominant"]}
+    r["submissions"] = [{"submitter": "Lab", "classification": "Pathogenic",
+                         "origin": "somatic", "affected": "yes"}]
+    md = render_body(r)
+    assert "submissions for this variant are somatic" in md
+    assert "Typical inheritance" not in md
+    # the HTML has no patient zone, so the conditions block must say it there too —
+    # silently dropping the disease context would be the same §8 error in reverse
+    html = _html(r)
+    assert "submissions for this variant are somatic" in html
+    assert "Autosomal dominant" not in html
+
+
+def test_submitter_table_carries_origin_and_affected():
+    from sugivariant.render import render_body
+    r = dict(REC)
+    r["submissions"] = [{"submitter": "Lab", "classification": "Pathogenic",
+                         "review_status": "criteria provided, single submitter",
+                         "method": "clinical testing", "date": "2026-01-01",
+                         "origin": "germline", "affected": "yes"}]
+    md = render_body(r)
+    assert "| Submitter | Classification | Origin | Affected |" in md
+    assert "| Lab | Pathogenic | germline | yes |" in md
+    html = _html(r)
+    assert "<th>Origin</th>" in html and "<th>Affected</th>" in html
+    assert "germline" in html and "yes" in html

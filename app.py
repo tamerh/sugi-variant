@@ -31,7 +31,8 @@ from sugivariant.slug import _norm, _norm_hgvs            # noqa: E402
 from sugivariant.enrich import refresh_record as _refresh  # noqa: E402
 from sugivariant.enrich import records_collapsed  # noqa: E402
 from sugivariant.present import (  # noqa: E402
-    evidence_groups, evidence_view, rcv_view, transcript_view)
+    evidence_groups, evidence_view, icd_view, patient_digest, rcv_view,
+    somatic_only, transcript_view)
 from sugivariant.enrich import (review_stars, review_tier, tier_label,  # noqa: E402
                                 missense_short, disagreement_flag,
                                 DISAGREEMENT_CATEGORIES)
@@ -586,6 +587,9 @@ def _render(tpl, base=None, **ctx):
         # separate from the `ui` guard: a caller that passes its own `ui` still
         # needs the per-RCV rows, and the template must never see them missing.
         ctx.setdefault("rcv", rcv_view(ctx["v"]))
+        ctx.setdefault("patient_digest", patient_digest(ctx["v"]))
+        ctx.setdefault("icd", icd_view(ctx["v"]))
+        ctx.setdefault("somatic_only", somatic_only(ctx["v"]))
     if base is not None:
         ctx["base"] = base
     return env.get_template(tpl).render(**ctx)
