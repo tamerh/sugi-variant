@@ -244,7 +244,8 @@ def _git(*args):
 
 
 def _release_meta(release=None, released_at=None, variant_version=None,
-                  variant_commit=None, biobtree_version=None, biobtree_commit=None):
+                  variant_commit=None, biobtree_version=None, biobtree_commit=None,
+                  biobtree_release=None):
     """The release identity stamped into the manifest and served pages.
 
     Precedence: explicit argument, VARIANT_BUILD_VERSION, git describe, 'dev'.
@@ -261,13 +262,17 @@ def _release_meta(release=None, released_at=None, variant_version=None,
                            or _git("rev-parse", "--short", "HEAD")),
         "biobtree_version": biobtree_version or os.environ.get("BIOBTREE_VERSION"),
         "biobtree_commit": biobtree_commit or os.environ.get("BIOBTREE_COMMIT"),
+        # The immutable per-build id (e.g. 20261210T220429Z-main-db_v58) from
+        # biotree's /api/release: names the data release, not just the binary.
+        "biobtree_release": (biobtree_release or os.environ.get("BIOBTREE_RELEASE")),
     }
 
 
 def build_manifest(records_dir, index_db, current_versions=None,
                    count_records=False, count_sample=None,
                    release=None, released_at=None, variant_version=None,
-                   variant_commit=None, biobtree_version=None, biobtree_commit=None):
+                   variant_commit=None, biobtree_version=None, biobtree_commit=None,
+                   biobtree_release=None):
     """(manifest, report). Pure read; no writes, no biotree."""
     records = scan_records(records_dir, count_records=count_records,
                            count_sample=count_sample)
@@ -372,7 +377,7 @@ def build_manifest(records_dir, index_db, current_versions=None,
     status = "ok" if not (missing or corrupt or mismatch or records_only) else "partial"
 
     meta = _release_meta(release, released_at, variant_version, variant_commit,
-                         biobtree_version, biobtree_commit)
+                         biobtree_version, biobtree_commit, biobtree_release)
     manifest = {
         "schema": SCHEMA,
         "release": meta["release"],
@@ -381,6 +386,7 @@ def build_manifest(records_dir, index_db, current_versions=None,
         "variant_commit": meta["variant_commit"],
         "biobtree_version": meta["biobtree_version"],
         "biobtree_commit": meta["biobtree_commit"],
+        "biobtree_release": meta["biobtree_release"],
         "created_at": _utc_now(),
         "corpora": {
             CORPUS: {
@@ -606,6 +612,7 @@ def serve_manifest(manifest, sv_db=None, atlas=None):
         "variant_commit": manifest.get("variant_commit"),
         "biobtree_version": manifest.get("biobtree_version"),
         "biobtree_commit": manifest.get("biobtree_commit"),
+        "biobtree_release": manifest.get("biobtree_release"),
         "created_at": manifest.get("created_at"),
         "records_dir": corpus.get("records_dir"),
         "index_db": corpus.get("index_db"),
@@ -752,6 +759,8 @@ def main(argv=None):
     b.add_argument("--variant-commit", help="code commit stamp (default: git short HEAD)")
     b.add_argument("--biobtree-version", help="biobtree release (default: $BIOBTREE_VERSION)")
     b.add_argument("--biobtree-commit", help="biobtree commit (default: $BIOBTREE_COMMIT)")
+    b.add_argument("--biobtree-release",
+                   help="biotree release id from /api/release (default: $BIOBTREE_RELEASE)")
     b.add_argument("--count-records", action="store_true",
                    help="load every pickle and compare with gene_meta.n")
     b.add_argument("--count-sample", type=int, metavar="N",
@@ -785,7 +794,8 @@ def main(argv=None):
             count_records=a.count_records, count_sample=a.count_sample,
             release=a.release, released_at=a.released_at,
             variant_version=a.variant_version, variant_commit=a.variant_commit,
-            biobtree_version=a.biobtree_version, biobtree_commit=a.biobtree_commit)
+            biobtree_version=a.biobtree_version, biobtree_commit=a.biobtree_commit,
+            biobtree_release=a.biobtree_release)
         _write_atomic(a.out, json.dumps(manifest, indent=2, sort_keys=False) + "\n")
         md = _md_report(report, manifest)
         if a.report:

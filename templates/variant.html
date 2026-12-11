@@ -3,7 +3,7 @@
 {% set p = v.alphamissense %}{% set g = v.gnomad %}{% set c = v.concordance %}
 {% set st = stars(v.review_status) %}
 {% set cv_path = v.classification and 'pathogenic' in v.classification|lower and 'conflict' not in v.classification|lower %}
-{% set d = v.digest %}
+{% set d = patient_digest if patient_digest is defined else v.digest %}
 {% set has_facts = (d and (d.inheritance or d.onset or d.prevalence)) or (v.condition_links and v.condition_links.trial_count) %}
 {% block title %}{{ page_title(v) }}{% endblock %}
 {% block description %}{{ meta_description(v) }}{% endblock %}
@@ -203,6 +203,10 @@
               {% for cd in v.conditions %}{% if cd.mondo_id %}<a class="vv-chip vv-chip-lnk" href="{{ atlas_disease(cd.name) }}" target="_blank" rel="noopener">{{ cd.name }}</a>{% else %}<span class="vv-chip">{{ cd.name }}</span>{% endif %}{% endfor %}
             </div>
             {% endif %}
+            {% if icd %}
+            <p class="vd-chips" style="margin-top:.5rem"><span class="section-sub">ICD-10-CM: </span>{% for x in icd %}<span class="vv-chip">{{ x.code }}{% if x.description %} · {{ x.description }}{% endif %}{% if x.billable %} <span class="section-sub">billable</span>{% endif %}</span> {% endfor %}</p>
+            <p class="section-sub" style="margin:-.2rem 0 0">Coded from MONDO; only conditions it maps to an ICD-10-CM code are listed.</p>
+            {% endif %}
             {% if v.conditions %}{% set primary = v.conditions[0] %}{% if primary.mondo_id %}
             <a class="vd-atlas-cta" href="{{ atlas_disease(primary.name) }}" target="_blank" rel="noopener" style="margin-top:.6rem">
               <span class="vd-atlas-cta-main">Disease report: {{ primary.name }} →</span>
@@ -223,12 +227,14 @@
             <summary><b>ClinVar submissions ({{ v.submissions|length }})</b> <span class="section-sub">— each laboratory's assertion, as filed</span></summary>
             <p class="section-sub" style="margin:.4rem 0">Listed verbatim from ClinVar. Sugi Variant does not re-tally them into a classification; the headline classification above is ClinVar's own aggregate.</p>
             <div class="table-wrapper"><table class="data-table">
-              <thead><tr><th>Submitter</th><th>Classification</th><th>Review</th><th>Method</th><th>Date</th></tr></thead>
+              <thead><tr><th>Submitter</th><th>Classification</th><th>Origin</th><th>Affected</th><th>Review</th><th>Method</th><th>Date</th></tr></thead>
               <tbody>
                 {% for s in v.submissions %}
                 <tr>
                   <td>{{ s.submitter or '—' }}</td>
                   <td class="vv-cls-{{ cls_class(s.classification) }}">{{ s.classification or '—' }}</td>
+                  <td class="section-sub">{{ s.origin or '—' }}</td>
+                  <td class="section-sub">{{ s.affected or '—' }}</td>
                   <td class="section-sub">{{ s.review_status or '—' }}</td>
                   <td class="section-sub">{{ s.method or '—' }}</td>
                   <td class="section-sub">{{ s.date or '—' }}</td>

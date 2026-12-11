@@ -185,6 +185,41 @@ def evidence_groups(rec):
     }
 
 
+def icd_view(rec):
+    """ICD-10-CM rows for the variant's conditions, deduped by code.
+
+    Sourced from MONDO (`>>mondo>>icd10cm`), public domain. Sparse by design: only
+    conditions MONDO maps are listed, so an empty list is "no mapping in MONDO",
+    never "no code exists".
+    """
+    out, seen = [], set()
+    for c in rec.get("conditions") or []:
+        for x in (c.get("icd10cm") or []):
+            code = x.get("code")
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            out.append({"code": code, "description": x.get("description"),
+                        "billable": bool(x.get("billable"))})
+    return out
+
+
+# ── patient framing: what may be projected onto this variant ──────────────────
+def patient_digest(rec):
+    """The condition digest the patient zone may use, or {}.
+
+    §8: germline inheritance/onset must never be projected onto a variant whose
+    ClinVar submissions are all somatic. Origin is per submission, as filed;
+    "unknown"/absent is not somatic (so a record with no origin keeps its digest).
+    """
+    origins = {str(s.get("origin") or "").strip().lower()
+               for s in (rec.get("submissions") or [])}
+    origins -= {"", "unknown", "not provided", "not specified", "none"}
+    if origins and origins == {"somatic"}:
+        return {}
+    return rec.get("digest") or {}
+
+
 # ── conditions: one row per ClinVar RCV ───────────────────────────────────────
 # A VCV is not one assertion. ClinVar splits it into one RCV per condition and
 # classifies each separately; biotree emits `rcv` for multi-RCV variants only

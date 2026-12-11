@@ -185,9 +185,18 @@ def collect(variation_id):
                          "classification": s.get("classification"),
                          "review_status": s.get("review_status"),
                          "method": s.get("method_type"),
-                         "date": s.get("date_last_evaluated")} for s in subs],
+                         "date": s.get("date_last_evaluated"),
+                         # §8: what the submitter reported about the sample and the
+                         # individual, as filed — never inferred from the condition.
+                         "origin": s.get("origin"),
+                         "affected": s.get("affected_status"),
+                         "pmids": s.get("pmids")} for s in subs],
         "submitter_count": n_submitters or len(subs),
         "conditions": conditions,
+        # Legacy / non-HGVS names ClinVar keeps for the same variant ("300T>G",
+        # "EX3-4DEL"). They are what old papers and AI assistants cite, so they
+        # become gene-qualified resolution aliases (see index.variant_keys).
+        "other_names": [str(n).strip() for n in (v.get("other_names") or []) if str(n).strip()],
         # Per-RCV split: ClinVar classifies each condition separately, and biotree
         # emits `rcv` only for multi-RCV variants (a single-RCV record IS the
         # aggregate). Absent here means "not recorded / single RCV", never "no
@@ -351,6 +360,25 @@ def attach_enrichment(rec, ctx=None):
     # per condition-MONDO; None for somatic/unannotated conditions (no germline
     # framing). plain_summary is confidence-calibrated (audit P2).
     rec["digest"] = EN.condition_digest(rec.get("conditions"), ctx.setdefault("digest_cache", {}))
+    # ICD-10-CM for the condition(s): public-domain coding, mapped from MONDO. Sparse
+    # by design (MONDO links only some diseases), so `[]` means "MONDO maps no code"
+    # and a missing key means "not looked up" (older record or a failed lookup) — the
+    # renderer must not turn those two into the same statement.
+    icd = ctx.setdefault("icd_cache", {})
+    for c in rec.get("conditions") or []:
+        mid = c.get("mondo_id")
+        if not mid:
+            continue
+        if mid not in icd:
+            try:
+                icd[mid] = [{"code": r.get("code"),
+                             "description": r.get("description"),
+                             "billable": str(r.get("billable")).lower() == "true"}
+                            for r in map_all(mid, ">>mondo>>icd10cm") if r.get("code")]
+            except Exception:
+                icd[mid] = None          # lookup failed: unknown, not "none"
+        if icd[mid] is not None:
+            c["icd10cm"] = icd[mid]
     # mtDNA genes are maternally/mitochondrially inherited — never autosomal. Orphanet's
     # inheritance for the linked condition can be mis-anchored (benchmark 2026-07: MT-ATP6
     # showed 'Autosomal recessive'); force the correct mode for MT- loci.

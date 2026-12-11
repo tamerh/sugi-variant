@@ -310,3 +310,24 @@ def test_genes_proven_unbuildable_leave_the_work_queue(tmp_path):
     assert q["totals"]["unbuildable_genes"] == 1
     assert q["totals"]["unbuildable_pages"] == 5
     assert q["totals"]["pages_to_add"] == 2                    # FFF's tail only
+
+
+def test_manifest_carries_the_biotree_data_release(tmp_path):
+    """The binary version names the server; the /api/release id names the DATA the
+    corpus was built on (e.g. 20261210T220429Z-main-db_v58). Both are provenance."""
+    rec, idx = _fixture(tmp_path)
+    manifest, _ = build_manifest(rec, idx, release="v1.0.0", released_at="2026-12-10",
+                                 biobtree_version="v2.20.10",
+                                 biobtree_commit="366e9e5",
+                                 biobtree_release="20261210T220429Z-main-db_v58")
+    assert manifest["biobtree_release"] == "20261210T220429Z-main-db_v58"
+    serve = serve_manifest(manifest)
+    assert serve["biobtree_release"] == "20261210T220429Z-main-db_v58"
+
+
+def test_biotree_release_falls_back_to_the_environment(monkeypatch):
+    from sugivariant.snapshot import _release_meta
+    monkeypatch.setenv("BIOBTREE_RELEASE", "20261210T220429Z-main-db_v58")
+    assert _release_meta()["biobtree_release"] == "20261210T220429Z-main-db_v58"
+    monkeypatch.delenv("BIOBTREE_RELEASE")
+    assert _release_meta()["biobtree_release"] is None

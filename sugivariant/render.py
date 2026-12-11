@@ -4,7 +4,7 @@ gene/drug/disease renderers: every fact verbatim from the collected record.
 import re
 
 from sugivariant import links
-from sugivariant.present import rcv_view, transcript_view
+from sugivariant.present import icd_view, patient_digest, rcv_view, transcript_view
 from sugivariant.util import kv_table, table
 
 # A delins/ins/dup can carry a huge inserted sequence (satellite DNA, etc.). For
@@ -266,12 +266,17 @@ def declarative_plain(v):
 def _patient_zone(v):
     """The 'For patients & families' section — plain-language + condition digest,
     every line reference-framed, ending in a counselor CTA."""
-    d = v.get("digest") or {}   # the VARIANT's-condition digest (germline only)
+    d = patient_digest(v)   # {} when every non-unknown submission is somatic (§8)
+    somatic_only = bool(v.get("digest")) and not d
     L = ["", "## For patients & families {#patients}", "",
          v.get("plain") or "", "",
          "*Reference information, not medical advice, and not a prediction for any "
          "individual. A genetic counselor or clinician can interpret what it means "
          "for you and your family.*"]
+    if somatic_only:
+        L += ["", "*ClinVar submissions for this variant are somatic (as filed), so "
+                  "the condition's typical inheritance and onset are not projected "
+                  "onto it.*"]
     facts = []
     # Inheritance/onset/prevalence come ONLY from the variant's condition digest
     # (audit P1) — so somatic/acquired conditions, which have no germline Orphanet
@@ -1043,9 +1048,12 @@ def render_body(v, jsonld_tag=""):
     subs = v.get("submissions") or []
     if subs:
         L += ["", "### Submitter classifications {#submitters}", "",
-              table(["Submitter", "Classification", "Review", "Method", "Date"],
+              table(["Submitter", "Classification", "Origin", "Affected", "Review",
+                     "Method", "Date"],
                     [(s.get("submitter"), s.get("classification"),
-                      s.get("review_status"), s.get("method"), s.get("date")) for s in subs])]
+                      s.get("origin"), s.get("affected"),
+                      s.get("review_status"), s.get("method"), s.get("date"))
+                     for s in subs])]
 
     # Conditions
     conds = v.get("conditions") or []
@@ -1075,6 +1083,15 @@ def render_body(v, jsonld_tag=""):
                                              links.disease_url(mondo_id=c.get("mondo_id"),
                                                                name=c.get("name")))
                             for c in conds) + "."]
+        # ICD-10-CM coding for the condition(s), from MONDO. Only mapped conditions
+        # are listed; MONDO links a minority of diseases, so a condition absent here
+        # has no mapping rather than no code existing anywhere.
+        codes = [f"**{x['code']}** {x['description'] or ''}".strip()
+                 + (" (billable)" if x["billable"] else "") for x in icd_view(v)]
+        if codes:
+            L += ["", "**ICD-10-CM:** " + " · ".join(codes) + ".",
+                  "*Coded from MONDO; only conditions it maps to an ICD-10-CM code are "
+                  "listed.*"]
     extra = [p for p in (v.get("phenotype_list") or [])
              if p and p.strip().lower() not in _PHENO_PLACEHOLDER]
     if extra:

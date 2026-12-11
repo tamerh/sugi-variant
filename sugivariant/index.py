@@ -112,6 +112,17 @@ def variant_keys(rec):
             keys.add(f"{g}-{_norm_hgvs(re.sub(r'^[pc][.]', '', form))}")  # operator-stripped
             keys.add(f"{g}-{_norm_hgvs(form)}")   # full form incl. c./p. — the pre-cap slug, so an
                                                   # over-long variant's old (uncapped) URL still resolves
+    # ClinVar's legacy/non-HGVS names. Qualify by gene: a bare "300T>G" is not
+    # unique across the corpus, and an alias that resolves to several variants is
+    # worse than none. An accession-qualified name ("NP_009225.1:p.Cys61Gly") is
+    # unique on its own, so it is indexed as typed too.
+    for legacy in rec.get("other_names") or []:
+        s = str(legacy).strip()
+        if not s:
+            continue
+        keys.add(f"{g}-{_norm_hgvs(s)}")
+        if re.match(r"^(NP|NM|NR|XM|XR|ENSP|ENST)_\d", s):
+            keys.add(s.lower())
     return {k for k in keys if k}
 
 
