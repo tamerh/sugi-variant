@@ -69,10 +69,12 @@ def open_ro(path):
     # A reindex writes this file in place, so a reader can meet a write lock. Without a
     # busy_timeout SQLite raises "database is locked" after Python's 5s default and that
     # surfaces as a 500; wait it out instead.
-    # Sharded writers share this file. A gene with thousands of VCVs holds the write
-    # lock for its whole DELETE+INSERT, so 15s timed a shard out mid-gene and it died
-    # with "database is locked"; 2 minutes covers the longest single-gene write.
-    conn.execute("PRAGMA busy_timeout=120000")
+    # Sharded writers share this file. A gene with tens of thousands of VCVs holds the
+    # write lock for its whole DELETE+INSERT, and another shard's 400-row chunk can
+    # still wait longer than 2 minutes behind it (TTN, 2026-12-13: a shard died with
+    # "database is locked" even after the statements were chunked). Wait up to 10
+    # minutes instead of killing the worker.
+    conn.execute("PRAGMA busy_timeout=600000")
     return conn
 
 
