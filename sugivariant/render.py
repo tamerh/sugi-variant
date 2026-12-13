@@ -1047,12 +1047,24 @@ def render_body(v, jsonld_tag=""):
                      "not re-tally or combine them into its own classification.*")
     subs = v.get("submissions") or []
     if subs:
+        def _pmids(ids):
+            ids = [str(p) for p in (ids or []) if p]
+            if not ids:
+                return None
+            shown = ", ".join(f"[{p}](https://pubmed.ncbi.nlm.nih.gov/{p}/)"
+                              for p in ids[:3])
+            return shown + (f" +{len(ids) - 3}" if len(ids) > 3 else "")
+
         L += ["", "### Submitter classifications {#submitters}", "",
+              "*Each submission as ClinVar files it: what the laboratory concluded, the "
+              "sample origin and affected status it reported, and the citations it "
+              "attached.*", "",
               table(["Submitter", "Classification", "Origin", "Affected", "Review",
-                     "Method", "Date"],
+                     "Method", "Date", "Citations"],
                     [(s.get("submitter"), s.get("classification"),
                       s.get("origin"), s.get("affected"),
-                      s.get("review_status"), s.get("method"), s.get("date"))
+                      s.get("review_status"), s.get("method"), s.get("date"),
+                      _pmids(s.get("pmids")))
                      for s in subs])]
 
     # Conditions

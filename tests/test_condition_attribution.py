@@ -366,3 +366,20 @@ def test_submitter_table_carries_origin_and_affected():
     html = _html(r)
     assert "<th>Origin</th>" in html and "<th>Affected</th>" in html
     assert "germline" in html and "yes" in html
+
+
+def test_submitter_citations_render_as_pubmed_links():
+    from sugivariant.render import render_body
+    r = dict(REC)
+    r["submissions"] = [{"submitter": "Lab", "classification": "Pathogenic",
+                         "review_status": "criteria provided, single submitter",
+                         "method": "clinical testing", "date": "2026-01-01",
+                         "origin": "germline", "affected": "yes",
+                         "pmids": ["123", "456", "789", "101112"]}]
+    md = render_body(r)
+    assert "| Citations |" in md
+    assert "[123](https://pubmed.ncbi.nlm.nih.gov/123/)" in md
+    assert "+1" in md                       # fourth citation is counted, not hidden
+    html = _html(r)
+    assert "https://pubmed.ncbi.nlm.nih.gov/123/" in html
+    assert "<th>Citations</th>" in html
