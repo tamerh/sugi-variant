@@ -91,9 +91,10 @@ def _pct(x):
     x = float(x)
     if x == 0:
         return "0%"
-    if x < 0.0001:
-        return f"{x * 100:.2e}%"
-    return f"{x * 100:.3g}%"
+    pct = x * 100
+    # Percentages this small are the normal case for SVs; 0.0008% reads better
+    # than 8.00e-04%, and still degrades to scientific past 4 significant digits.
+    return f"{pct:.4g}%" if pct < 1 else f"{pct:.3g}%"
 
 
 def format_pop(pop):
