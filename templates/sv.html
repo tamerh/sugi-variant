@@ -32,6 +32,13 @@
           {% else %}—{% endif %}
         </td></tr>
         <tr><th>Phenotypes</th><td>{{ v.phenotypes|join(', ') if v.phenotypes else '—' }}</td></tr>
+        {% if pop is not none %}
+        <tr><th>gnomAD-SV</th><td>
+          {% if pop.matched %}an overlapping population SV at {{ pop.af }}{% if pop.grpmax %} (grpmax {{ pop.grpmax }}){% endif %} · {{ pop.overlap }} reciprocal overlap · <span class="section-sub">{{ pop.id }}</span>
+            <span class="ti" tabindex="0" data-tip="Same SV type and at least 80% reciprocal overlap with a population structural variant in gnomAD-SV v3.1.1. It is an overlapping variant, NOT the frequency of this one: two different deletions can share most of their span and still be different events." aria-label="Same SV type and at least 80% reciprocal overlap with a population structural variant in gnomAD-SV. It is an overlapping variant, not the frequency of this one.">why</span>
+          {% else %}no overlapping population SV of the same type{% endif %}
+        </td></tr>
+        {% endif %}
       </table>
 
       <h2>Overlapping genes</h2>

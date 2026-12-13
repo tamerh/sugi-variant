@@ -598,6 +598,9 @@ def _render(tpl, base=None, **ctx):
 # ── persistent resolution index (optional; falls back to the live path if absent) ─
 INDEX_DB = pathlib.Path(os.environ.get("INDEX_DB") or (CACHE_DIR / "index.db"))
 SV_DB = pathlib.Path(os.environ.get("SV_DB") or (CACHE_DIR / "sv.db"))
+# gnomAD-SV population layer for the SV corpus: a side table, so sv.db itself
+# is not rebuilt to add it. Absent file -> no population row on the page.
+SV_POP_DB = pathlib.Path(os.environ.get("SV_POP_DB") or (CACHE_DIR / "sv_pop.db"))
 _tls = threading.local()
 
 
@@ -1993,7 +1996,8 @@ def sv_md(key: str, section: str = ""):
             for r in rows)
         return PlainTextResponse(md + "\n", headers=headers)
     rec = rows[0]
-    md = SV.render_md(rec, _sv_genes(rec["nssv"]), release_line=release_line)
+    md = SV.render_md(rec, _sv_genes(rec["nssv"]), release_line=release_line,
+                      pop=_sv_pop(rec["nssv"]))
     headings = _md_headings(md)
     headers["X-Sugi-Sections"] = ", ".join(headings)
     if section:
@@ -2004,6 +2008,22 @@ def sv_md(key: str, section: str = ""):
                 status_code=404, headers=headers)
         md = block
     return PlainTextResponse(md, headers=headers)
+
+
+def _sv_pop(nssv):
+    """Formatted gnomAD-SV match for one SV, or None when not annotated."""
+    if not SV_POP_DB.exists():
+        return None
+    try:
+        import sqlite3
+        from sugivariant import sv_pop as SP
+        conn = sqlite3.connect(f"file:{SV_POP_DB}?mode=ro", uri=True)
+        try:
+            return SP.format_pop(SP.lookup(conn, nssv))
+        finally:
+            conn.close()
+    except Exception:
+        return None
 
 
 @app.get("/sv/{key}", response_class=HTMLResponse)
@@ -2020,6 +2040,7 @@ def sv_page(key: str):
         rec, genes, hits = None, None, rows
     src = SV.source_view(rec) if rec else None
     return HTMLResponse(_render("sv.html", v=rec, genes=genes, hits=hits, src=src,
+                                pop=_sv_pop(rec["nssv"]) if rec else None,
                                 nav="variant"))
 
 

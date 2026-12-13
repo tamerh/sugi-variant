@@ -328,7 +328,7 @@ def source_view(rec):
             "accession_url": f"https://www.ncbi.nlm.nih.gov/dbvar/variants/{rec.get('nssv')}/"}
 
 
-def render_md(rec, genes=None, release_line=""):
+def render_md(rec, genes=None, release_line="", pop=None):
     size = ""
     try:
         size = f"{abs(int(rec['svlen'])):,} bp"
@@ -353,6 +353,17 @@ def render_md(rec, genes=None, release_line=""):
         ("ClinVar", ", ".join(rec.get("clinvar") or []) or None),
         ("Phenotypes", ", ".join(rec.get("phenotypes") or []) or None),
     ]
+    # gnomAD-SV: an OVERLAPPING population SV, never this variant's frequency. The
+    # match is same-type + >=80% reciprocal overlap; unchecked stays silent.
+    if pop is not None:
+        if pop.get("matched"):
+            rows.append(("gnomAD-SV",
+                         f"an overlapping population SV at {pop['af']}"
+                         + (f" (grpmax {pop['grpmax']})" if pop.get("grpmax") else "")
+                         + f" · {pop['overlap']} reciprocal overlap · {pop['id']}"
+                         " — not this variant's frequency"))
+        else:
+            rows.append(("gnomAD-SV", "no overlapping population SV of the same type"))
     L += ["## Identity {#identity}", "", "| Field | Value |", "| --- | --- |"]
     L += [f"| {k} | {v} |" for k, v in rows if v]
     L += ["", "## Overlapping genes {#genes}", ""]
